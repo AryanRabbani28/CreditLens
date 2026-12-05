@@ -15,8 +15,8 @@ A cash-flow affordability copilot for microfinance loan officers in Bangladesh. 
 
 | Item | Link |
 |---|---|
-| Lean Canvas / Pitch Deck (Google Drive PDF) | _TODO_ |
-| Video pitch (YouTube, max 3 min) | _TODO_ |
+| Lean Canvas / Pitch Deck (Google Drive PDF) | https://drive.google.com/file/d/1oE8fzzm1dBt8vKYafonf6t3lCgCtkwAV/view?usp=sharing |
+| Video pitch (YouTube, max 3 min) | https://youtu.be/oib_VdsWTxk |
 | Code repository | https://github.com/AryanRabbani28/CreditLens |
 | Frontend mockup (deployed) | https://credit-len-s.netlify.app/ |
 
