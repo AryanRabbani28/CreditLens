@@ -1,7 +1,7 @@
 'use client';
 // Evidence: StatementPageViewer, LedgerPhotoViewer, EvidenceDrawer, ReconcileMatch.
 import * as React from 'react';
-import { ChevronUp, ChevronDown, RotateCw, X, FileText, NotebookPen, UserRound, Cpu, Pencil, Check, ArrowLeftRight, Undo2 } from 'lucide-react';
+import { ChevronUp, ChevronDown, RotateCw, X, FileText, NotebookPen, UserRound, Cpu, Pencil, Check, ArrowLeftRight, Undo2, Landmark } from 'lucide-react';
 import { cx, formatBDT, formatDate, Lang, mask, Masked, Provenance, usePrivacy, useLang } from './util';
 import { Button, ProvenanceTag, SegmentedControl } from './core';
 import type { LedgerEntry, StatementRow } from './fixtures';
@@ -177,7 +177,7 @@ export function LedgerPlaceholder({ entries }: { entries: LedgerEntry[] }) {
 }
 
 // ---------------- EvidenceDrawer ----------------
-export type EvidenceSourceKind = 'statement_row' | 'ledger_entry' | 'declaration' | 'model' | 'correction';
+export type EvidenceSourceKind = 'statement_row' | 'ledger_entry' | 'declaration' | 'policy' | 'model' | 'correction';
 export interface EvidenceSource { id: string; kind: EvidenceSourceKind; title: string; meta: string; amount?: number; n?: number }
 export interface EvidenceDrawerProps {
   open?: boolean;
@@ -193,8 +193,8 @@ export interface EvidenceDrawerProps {
   inline?: boolean;
   height?: number;
 }
-const SRC_ICON: Record<EvidenceSourceKind, React.ComponentType<any>> = { statement_row: FileText, ledger_entry: NotebookPen, declaration: UserRound, model: Cpu, correction: Pencil };
-const SRC_GROUP: Record<EvidenceSourceKind, string> = { statement_row: 'Statement rows', ledger_entry: 'Ledger entries', declaration: 'Declarations', model: 'Model output', correction: 'Corrections' };
+const SRC_ICON: Record<EvidenceSourceKind, React.ComponentType<any>> = { statement_row: FileText, ledger_entry: NotebookPen, declaration: UserRound, policy: Landmark, model: Cpu, correction: Pencil };
+const SRC_GROUP: Record<EvidenceSourceKind, string> = { statement_row: 'Statement rows', ledger_entry: 'Ledger entries', declaration: 'Declarations', policy: 'Lender policy', model: 'Model output', correction: 'Corrections' };
 /** Side sheet listing every source behind a figure, grouped by kind, with the viewer for the selected one. */
 export function EvidenceDrawer({ open = true, onClose, label, value, provenance, provenanceSource, sources, children, inline, height }: EvidenceDrawerProps) {
   const close = React.useRef<HTMLButtonElement>(null);

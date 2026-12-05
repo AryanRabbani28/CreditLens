@@ -51,7 +51,7 @@ export type WaterfallKind = 'start' | 'minus' | 'subtotal' | 'cap' | 'result';
 export interface WaterfallStep { key: string; label: string; labelBn: string; value: number; kind: WaterfallKind; provenance: Provenance; note?: string }
 export const affordability: WaterfallStep[] = [
   { key: 'income', label: 'Conservative income (P25)', labelBn: 'সতর্ক আয় অনুমান (P25)', value: 12000, kind: 'start', provenance: 'forecast', note: 'Average P25, weeks 1–4' },
-  { key: 'business', label: 'Business expenses', labelBn: 'ব্যবসার খরচ', value: -4000, kind: 'minus', provenance: 'observed' },
+  { key: 'business', label: 'Business expenses', labelBn: 'ব্যবসার খরচ', value: -4000, kind: 'minus', provenance: 'declared' },
   { key: 'household', label: 'Household expenses', labelBn: 'সংসারের খরচ', value: -3500, kind: 'minus', provenance: 'declared' },
   { key: 'instalments', label: 'Existing instalments', labelBn: 'চলমান কিস্তি', value: -1500, kind: 'minus', provenance: 'observed' },
   { key: 'buffer', label: 'Safety buffer', labelBn: 'নিরাপত্তা সঞ্চয়', value: -1500, kind: 'minus', provenance: 'inferred', note: 'Lender policy: 12.5% of income' },
@@ -150,10 +150,10 @@ export const calibration = {
 export const alert = {
   id: 'a1', type: 'falling_inflows', triggeredAt: '2026-12-04T15:05:00',
   titleBn: 'আয় কমে যাচ্ছে', titleEn: 'Falling inflows',
-  bn: 'এই ঋণগ্রহীতার গত সপ্তাহের আয় আগের চার সপ্তাহের গড়ের চেয়ে ২৬% কম। ১৪ ডিসেম্বরের সপ্তাহে কিস্তি দিতে চাপ হতে পারে। একজন নতুন প্রাপককে প্রতি সপ্তাহে ৭০০ টাকা পাঠানো হচ্ছে।',
-  en: "Last week's income was 26% below the previous four-week average. The week of 14 Dec may be a repayment-pressure week. A new payee is receiving BDT 700 every week.",
+  bn: 'এই ঋণগ্রহীতার গত সপ্তাহের আয় আগের চার সপ্তাহের গড়ের চেয়ে ৩৪% কম। ১৪ ডিসেম্বরের সপ্তাহে কিস্তি দিতে চাপ হতে পারে। একজন নতুন প্রাপককে প্রতি সপ্তাহে ৭০০ টাকা পাঠানো হচ্ছে।',
+  en: "Last week's income was 34% below the previous four-week average. The week of 14 Dec may be a repayment-pressure week. A new payee is receiving BDT 700 every week.",
   rule: '4-week average inflow down more than 20% · window 2 Nov – 6 Dec',
-  facts: ['Week of 30 Nov inflow: BDT 9,850', 'Previous 4-week average: BDT 13,325', 'New outflow: BDT 700 weekly to an unregistered payee (inferred)', 'P50 for week of 14 Dec down 22%'],
+  facts: ['Week of 30 Nov inflow: BDT 9,850', 'Previous 4-week average: BDT 14,875', 'New outflow: BDT 700 weekly to an unregistered payee (inferred)', 'P50 for week of 14 Dec down 22%'],
   cached: true,
 };
 

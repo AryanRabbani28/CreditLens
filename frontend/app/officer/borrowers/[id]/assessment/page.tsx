@@ -6,11 +6,36 @@ import { formatDate, T } from '@/components/creditlens/util';
 import { Button, Switch } from '@/components/creditlens/core';
 import { GroupedList } from '@/components/creditlens/data';
 import { AffordabilityWaterfall, ForecastFan } from '@/components/creditlens/charts';
-import { EvidenceDrawer } from '@/components/creditlens/evidence';
+import { EvidenceDrawer, StatementPageViewer, type EvidenceSource } from '@/components/creditlens/evidence';
 import { Banner } from '@/components/creditlens/feedback';
-import { affordability, forecast, weekly, type WaterfallStep } from '@/components/creditlens/fixtures';
+import { affordability, forecast, statementPage, weekly, type WaterfallStep } from '@/components/creditlens/fixtures';
+import { declarations, rowSrc } from '@/lib/mock';
 import { Card } from '@/components/creditlens/screens/shared';
 import { RinaOnlyEmpty } from '@/components/app/RinaOnly';
+
+const declared = (id: string): EvidenceSource => {
+  const d = declarations.find((x) => x.id === id)!;
+  return { id, kind: 'declaration', title: `${d.title}, ${d.detail}`, meta: 'Declared by borrower · 2 Dec 2026' };
+};
+
+/** True source behind each waterfall bar, so the drawer never calls a policy figure model output. */
+function stepEvidence(step: WaterfallStep): { provenanceSource: string; sources: EvidenceSource[]; viewer?: React.ReactNode } {
+  switch (step.key) {
+    case 'business': return { provenanceSource: 'borrower', sources: [declared('d2')] };
+    case 'household': return { provenanceSource: 'borrower', sources: [declared('d1')] };
+    case 'instalments': return {
+      provenanceSource: 'bKash statement',
+      sources: [rowSrc(3, 1), { id: 'd3', kind: 'declaration', title: 'NGO loan, BDT 1,500 weekly, 18 weeks left', meta: 'Declared by borrower · 2 Dec 2026' }],
+      viewer: <StatementPageViewer page={statementPage} highlights={[3]} height={460} />,
+    };
+    case 'buffer':
+    case 'cap': return { provenanceSource: 'lender policy v3', sources: [{ id: step.key, kind: 'policy', title: step.label, meta: step.note ?? 'Lender policy v3' }] };
+    default: return {
+      provenanceSource: 'quantile-lgbm 0.4',
+      sources: [{ id: step.key, kind: 'model', title: step.label, meta: `Inputs: ${step.note ?? step.label} · Assumptions: P25 = cautious estimate; lender policy v3` }],
+    };
+  }
+}
 
 const Header = ({ onPolicy }: { onPolicy?: () => void }) => (
   <div className="cl-pagehead">
@@ -44,10 +69,14 @@ export default function Assessment() {
   if (id !== 'rina') return <RinaOnlyEmpty />;
   return (
     <>
-      {active && (
-        <EvidenceDrawer onClose={() => setActive(null)} label={active.label} value={active.value} provenance={active.provenance} provenanceSource="quantile-lgbm 0.4"
-          sources={[{ id: active.key, kind: 'model', title: active.label, meta: `Inputs: ${active.note ?? active.label} · Assumptions: P25 = cautious estimate; lender policy v3` }]} />
-      )}
+      {active && (() => {
+        const ev = stepEvidence(active);
+        return (
+          <EvidenceDrawer onClose={() => setActive(null)} label={active.label} value={active.value} provenance={active.provenance} provenanceSource={ev.provenanceSource} sources={ev.sources}>
+            {ev.viewer}
+          </EvidenceDrawer>
+        );
+      })()}
       <Header onPolicy={toPolicy} />
 
       <Card title="Weekly income forecast" subtitle="Compared against a simple baseline so you can see the model earns its place."
