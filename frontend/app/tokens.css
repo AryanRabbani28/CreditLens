@@ -1,0 +1,155 @@
+/* CreditLens — generated from tokens.json */
+@font-face { font-family: "Geist Mono"; src: url("/fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Noto Sans Bengali"; src: url("/fonts/NotoSansBengali-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1; }
+:root, [data-theme="light"] {
+  --bg: #f2f4f5;
+  --surface: #ffffff;
+  --surface-inset: #f7f9f9;
+  --surface-tint: #edf5f4;
+  --fill: rgba(118, 128, 135, 0.14);
+  --material: rgba(255, 255, 255, 0.72);
+  --material-sidebar: rgba(236, 240, 241, 0.82);
+  --scrim: rgba(19, 43, 58, 0.28);
+  --ink: #132b3a;
+  --text: #253a47;
+  --muted: #526875;
+  --separator: #d8e4e5;
+  --control-border: #7c8f9b;
+  --brand: #007f78;
+  --brand-strong: #00655f;
+  --on-brand: #ffffff;
+  --focus-ring: var(--brand);
+  --positive: #1b7a3a;
+  --positive-tint: #e7f4ea;
+  --warning: #8f5600;
+  --warning-tint: #fff3dc;
+  --critical: #c4281c;
+  --critical-tint: #fdecea;
+  --info: #3b5ba5;
+  --info-tint: #eaf0fb;
+  --neutral: #5d6b74;
+  --neutral-tint: #eef1f3;
+  --chart-in: var(--brand);
+  --chart-out: #6c6fd0;
+  --chart-band: rgba(0, 127, 120, 0.16);
+  --highlight-fill: rgba(0, 127, 120, 0.15);
+  --redaction: #132b3a;
+  --shadow-card: 0 1px 2px rgba(19, 43, 58, 0.06), 0 2px 10px rgba(19, 43, 58, 0.04);
+  --shadow-raised: 0 12px 32px rgba(19, 43, 58, 0.14), 0 2px 6px rgba(19, 43, 58, 0.08);
+  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.10), 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+[data-theme="dark"] {
+  --bg: #1a1f1d;
+  --surface: #222826;
+  --surface-inset: #2a302e;
+  --surface-tint: rgba(109, 209, 100, 0.10);
+  --fill: rgba(255, 255, 255, 0.08);
+  --material: rgba(26, 31, 29, 0.72);
+  --material-sidebar: rgba(255, 255, 255, 0.06);
+  --scrim: rgba(0, 0, 0, 0.56);
+  --ink: #f4f5f4;
+  --text: #d9dcda;
+  --muted: #959b97;
+  --separator: rgba(255, 255, 255, 0.08);
+  --control-border: rgba(255, 255, 255, 0.16);
+  --brand: #6dd164;
+  --brand-strong: #7fdc76;
+  --on-brand: #0e1f0f;
+  --focus-ring: var(--brand);
+  --positive: #7ec989;
+  --positive-tint: rgba(126, 201, 137, 0.14);
+  --warning: #f0b44c;
+  --warning-tint: rgba(240, 180, 76, 0.14);
+  --critical: #f2735f;
+  --critical-tint: rgba(242, 115, 95, 0.14);
+  --info: #9b8cf2;
+  --info-tint: rgba(155, 140, 242, 0.16);
+  --neutral: #a3a9a5;
+  --neutral-tint: rgba(163, 169, 165, 0.12);
+  --chart-in: #53a550;
+  --chart-out: #5b48d6;
+  --chart-band: rgba(91, 72, 214, 0.30);
+  --highlight-fill: rgba(109, 209, 100, 0.22);
+  --redaction: #0b0f0d;
+  --shadow-card: none;
+  --shadow-raised: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.5), 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) {
+  --bg: #1a1f1d;
+  --surface: #222826;
+  --surface-inset: #2a302e;
+  --surface-tint: rgba(109, 209, 100, 0.10);
+  --fill: rgba(255, 255, 255, 0.08);
+  --material: rgba(26, 31, 29, 0.72);
+  --material-sidebar: rgba(255, 255, 255, 0.06);
+  --scrim: rgba(0, 0, 0, 0.56);
+  --ink: #f4f5f4;
+  --text: #d9dcda;
+  --muted: #959b97;
+  --separator: rgba(255, 255, 255, 0.08);
+  --control-border: rgba(255, 255, 255, 0.16);
+  --brand: #6dd164;
+  --brand-strong: #7fdc76;
+  --on-brand: #0e1f0f;
+  --focus-ring: var(--brand);
+  --positive: #7ec989;
+  --positive-tint: rgba(126, 201, 137, 0.14);
+  --warning: #f0b44c;
+  --warning-tint: rgba(240, 180, 76, 0.14);
+  --critical: #f2735f;
+  --critical-tint: rgba(242, 115, 95, 0.14);
+  --info: #9b8cf2;
+  --info-tint: rgba(155, 140, 242, 0.16);
+  --neutral: #a3a9a5;
+  --neutral-tint: rgba(163, 169, 165, 0.12);
+  --chart-in: #53a550;
+  --chart-out: #5b48d6;
+  --chart-band: rgba(91, 72, 214, 0.30);
+  --highlight-fill: rgba(109, 209, 100, 0.22);
+  --redaction: #0b0f0d;
+  --shadow-card: none;
+  --shadow-raised: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.5), 0 3px 8px rgba(0, 0, 0, 0.3);
+} }
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+  --blur-material: 20px;
+  --control-sm: 28px;
+  --control-md: 36px;
+  --control-lg: 44px;
+  --toolbar-height: 52px;
+  --sidebar-width: 248px;
+  --drawer-width: 440px;
+  --font-display: var(--font-inter), "Noto Sans Bengali", system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Noto Sans Bengali", system-ui, sans-serif;
+  --font-bangla: "Noto Sans Bengali", var(--font-inter), system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Geist Mono", Menlo, Consolas, monospace;
+}
+.display { font-family: var(--font-display); font-size: 52px; line-height: 62px; font-weight: 700; letter-spacing: -0.025em; }
+.large-title { font-family: var(--font-display); font-size: 40px; line-height: 46px; font-weight: 700; letter-spacing: -0.025em; }
+.title-1 { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.018em; }
+.title-2 { font-family: var(--font-display); font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.figure-xl { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.headline { font-family: var(--font-sans); font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.body { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 400; }
+.callout { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.subhead { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 500; }
+.footnote { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.section-label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.title-bn { font-family: var(--font-bangla); font-size: 22px; line-height: 34px; font-weight: 600; }
+.headline-bn { font-family: var(--font-bangla); font-size: 17px; line-height: 27px; font-weight: 600; }
+.body-bn { font-family: var(--font-bangla); font-size: 16px; line-height: 26px; font-weight: 400; }
+.mono { font-family: var(--font-mono); font-size: 13px; line-height: 18px; font-weight: 400; }

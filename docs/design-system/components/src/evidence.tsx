@@ -1,0 +1,302 @@
+// Evidence: StatementPageViewer, LedgerPhotoViewer, EvidenceDrawer, ReconcileMatch.
+import * as React from 'react';
+import { ChevronUp, ChevronDown, RotateCw, X, FileText, NotebookPen, UserRound, Cpu, Pencil, Check, ArrowLeftRight, Undo2 } from 'lucide-react';
+import { cx, formatBDT, formatDate, Lang, mask, Masked, Provenance, usePrivacy, useLang } from './util';
+import { Button, ProvenanceTag, SegmentedControl } from './core';
+import type { LedgerEntry, StatementRow } from './fixtures';
+
+const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+
+// ---------------- StatementPageViewer ----------------
+export interface StatementPageData {
+  documentId: string; page: number; widthPt: number; heightPt: number;
+  holder: string; wallet: string; period: string; opening: number;
+  rows: StatementRow[]; piiBoxes: [number, number, number, number][];
+}
+export interface StatementPageViewerProps {
+  page: StatementPageData;
+  /** Row indexes to box, numbered 1, 2, 3 in this order (matches the drawer's source list). */
+  highlights: number[];
+  /** Height of the scrollable stage in px. */
+  height?: number;
+  /** Server-rendered page image. When absent the synthetic page is drawn from `page.rows`. */
+  imageUrl?: string;
+}
+/** A statement page with the contributing rows boxed. Boxes are positioned in percentages of the page, so they stay aligned at any zoom. */
+export function StatementPageViewer({ page, highlights, height = 420, imageUrl }: StatementPageViewerProps) {
+  const { enabled: privacy } = usePrivacy();
+  const [zoom, setZoom] = React.useState<'fit' | '100' | '200'>('fit');
+  const [active, setActive] = React.useState(0);
+  const stage = React.useRef<HTMLDivElement>(null);
+  const boxes = React.useRef<Array<HTMLDivElement | null>>([]);
+  const scale = zoom === 'fit' ? null : zoom === '100' ? 1.333 : 2.666; // 1pt = 1.333px at 96dpi
+  React.useEffect(() => {
+    const el = boxes.current[active];
+    const st = stage.current;
+    if (el && st) st.scrollTo({ top: el.offsetTop - st.clientHeight / 3, left: zoom === 'fit' ? 0 : el.offsetLeft - 24, behavior: 'smooth' });
+  }, [active, zoom]);
+  const n = highlights.length;
+  return (
+    <div className="cl-viewer">
+      <div className="cl-viewer__bar">
+        <SegmentedControl size="sm" label="Zoom" value={zoom} onChange={setZoom}
+          options={[{ value: 'fit', label: 'Fit width' }, { value: '100', label: '100%' }, { value: '200', label: '200%' }]} />
+        <div className="cl-viewer__nav">
+          <span className="cl-viewer__count">Row {Math.min(active + 1, n)} of {n}</span>
+          <Button size="sm" variant="gray" icon={ChevronUp} aria-label="Previous highlight" disabled={active === 0} onClick={() => setActive((a) => a - 1)} />
+          <Button size="sm" variant="gray" icon={ChevronDown} aria-label="Next highlight" disabled={active >= n - 1} onClick={() => setActive((a) => a + 1)} />
+        </div>
+      </div>
+      <div className="cl-viewer__stage" ref={stage} style={{ height }}>
+        <div className="cl-page" style={{ width: scale ? page.widthPt * scale : '100%', aspectRatio: `${page.widthPt} / ${page.heightPt}` }}>
+          {imageUrl ? <img src={imageUrl} alt={`Statement page ${page.page}`} /> : <SyntheticStatement page={page} />}
+          {highlights.map((ri, i) => {
+            const [x0, top, x1, bottom] = page.rows[ri].bbox;
+            return (
+              <div key={ri} ref={(el) => (boxes.current[i] = el)} className={cx('cl-hl', i === active && 'is-active')}
+                style={{ left: pct(x0, page.widthPt), top: pct(top, page.heightPt), width: pct(x1 - x0, page.widthPt), height: pct(bottom - top, page.heightPt) }}>
+                <span className="cl-hl__n">{i + 1}</span>
+              </div>
+            );
+          })}
+          {privacy && page.piiBoxes.map(([x0, top, x1, bottom], i) => (
+            <div key={'r' + i} className="cl-redact" aria-label="Redacted" style={{ left: pct(x0, page.widthPt), top: pct(top, page.heightPt), width: pct(x1 - x0, page.widthPt), height: pct(bottom - top, page.heightPt) }} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Draws the synthetic statement in PDF points so the row boxes line up exactly. Always labelled synthetic. */
+export function SyntheticStatement({ page }: { page: StatementPageData }) {
+  const money = (v?: number) => (v == null ? '' : v.toLocaleString('en-IN'));
+  return (
+    <svg viewBox={`0 0 ${page.widthPt} ${page.heightPt}`} className="cl-statement" role="img" aria-label="Synthetic mobile wallet statement page">
+      <rect width={page.widthPt} height={page.heightPt} fill="#ffffff" />
+      <text x="297" y="520" textAnchor="middle" transform="rotate(-30 297 520)" className="st-water">SYNTHETIC</text>
+      <rect x="36" y="36" width="523" height="44" rx="4" fill="#eef1f2" />
+      <text x="48" y="63" className="st-title">Mobile wallet statement</text>
+      <rect x="430" y="48" width="117" height="20" rx="10" fill="none" stroke="#132b3a" strokeWidth="1" />
+      <text x="488.5" y="62" textAnchor="middle" className="st-tag">SYNTHETIC · DEMO</text>
+      {[['Account holder', page.holder, 116], ['Wallet number', page.wallet, 136], ['Statement period', page.period, 156], ['Opening balance', `BDT ${money(page.opening)}`, 176]].map(([k, v, y]) => (
+        <g key={k as string}><text x="40" y={y as number} className="st-k">{k}</text><text x="122" y={y as number} className="st-v">{v}</text></g>
+      ))}
+      <rect x="36" y="188" width="523" height="22" fill="#eef1f2" />
+      {[['Date', 40, 'start'], ['TrxID', 96, 'start'], ['Description', 168, 'start'], ['Debit', 430, 'end'], ['Credit', 495, 'end'], ['Balance', 555, 'end']].map(([t, x, a]) => (
+        <text key={t as string} x={x as number} y="203" textAnchor={a as any} className="st-h">{t}</text>
+      ))}
+      {page.rows.map((r, i) => {
+        const y = r.bbox[1] + 15;
+        return (
+          <g key={i}>
+            <line x1="36" x2="559" y1={r.bbox[3] + 1} y2={r.bbox[3] + 1} stroke="#e3e8ea" strokeWidth="0.75" />
+            <text x="40" y={y} className="st-c">{r.date}</text>
+            <text x="96" y={y} className="st-c st-mono">{r.trx}</text>
+            <text x="168" y={y} className="st-c">{r.desc}</text>
+            {r.pii && <text x="266" y={y} className="st-c">{r.pii}</text>}
+            <text x="430" y={y} textAnchor="end" className="st-c">{money(r.debit)}</text>
+            <text x="495" y={y} textAnchor="end" className="st-c">{money(r.credit)}</text>
+            <text x="555" y={y} textAnchor="end" className="st-c">{money(r.balance)}</text>
+          </g>
+        );
+      })}
+      <text x="297" y="806" textAnchor="middle" className="st-k">Page 1 of 1 · Generated for the CreditLens demo · not a real statement</text>
+    </svg>
+  );
+}
+
+// ---------------- LedgerPhotoViewer ----------------
+export interface LedgerPhotoViewerProps {
+  entries: LedgerEntry[];
+  activeId?: string;
+  onSelect?: (e: LedgerEntry) => void;
+  /** The team's real photo. When absent, a drawn placeholder is shown and labelled AI-generated. */
+  photoUrl?: string;
+  height?: number;
+  lang?: Lang;
+}
+/** The halkhata photo with numbered markers at normalised (0–1) coordinates. Entries stay Declared. */
+export function LedgerPhotoViewer({ entries, activeId, onSelect, photoUrl, height = 420, lang }: LedgerPhotoViewerProps) {
+  const [rot, setRot] = React.useState(0);
+  const [zoom, setZoom] = React.useState<'fit' | '200'>('fit');
+  const ctxLang = useLang(); const l = lang ?? ctxLang;
+  return (
+    <div className="cl-viewer">
+      <div className="cl-viewer__bar">
+        <SegmentedControl size="sm" label="Zoom" value={zoom} onChange={setZoom} options={[{ value: 'fit', label: 'Fit' }, { value: '200', label: '200%' }]} />
+        <Button size="sm" variant="gray" icon={RotateCw} onClick={() => setRot((r) => (r + 90) % 360)}>Rotate</Button>
+      </div>
+      <div className="cl-viewer__stage is-dark" style={{ height }}>
+        <div className="cl-photo" style={{ width: zoom === 'fit' ? 'min(100%, ' + (height - 24) * 0.75 + 'px)' : 600 * 1.2, transform: `rotate(${rot}deg)` }}>
+          {photoUrl ? <img src={photoUrl} alt="Photographed ledger page" /> : <LedgerPlaceholder entries={entries} />}
+          {entries.map((e) => (
+            <button key={e.id} type="button" className={cx('cl-marker', e.id === activeId && 'is-active')}
+              style={{ left: `${e.marker.x * 100}%`, top: `${e.marker.y * 100}%` }} onClick={() => onSelect?.(e)}
+              aria-label={`Entry ${e.n}: ${formatBDT(e.amount)} on ${formatDate(e.date)}`}>{e.n}</button>
+          ))}
+          {!photoUrl && <span className="cl-photo__label">AI-generated placeholder · use your team’s photo</span>}
+        </div>
+      </div>
+      <div className="cl-viewer__caption">
+        <ProvenanceTag kind="declared" source={l === 'bn' ? 'কাগজের খাতা' : 'paper ledger'} lang={l} />
+        <span>{l === 'bn' ? 'ছবি দেখায় কী লেখা আছে, তা সত্য কিনা নয়।' : 'A photo shows what was written, not that it is true.'}</span>
+      </div>
+    </div>
+  );
+}
+
+const bnDigits = (s: string) => s.replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[+d]);
+/** Drawn stand-in for a photographed halkhata page (no real ledger). */
+export function LedgerPlaceholder({ entries }: { entries: LedgerEntry[] }) {
+  return (
+    <svg viewBox="0 0 600 800" className="cl-ledger" role="img" aria-label="Placeholder drawing of a paper ledger page">
+      <rect width="600" height="800" fill="#3a3129" />
+      <g transform="rotate(-1.2 300 400)">
+        <rect x="56" y="36" width="492" height="732" rx="6" fill="#f5efe0" />
+        {Array.from({ length: 17 }, (_, i) => <line key={i} x1="56" x2="548" y1={124 + i * 40} y2={124 + i * 40} stroke="#9fb6d1" strokeWidth="1" />)}
+        <line x1="168" x2="168" y1="36" y2="768" stroke="#d07a7a" strokeWidth="1.5" />
+        <line x1="420" x2="420" y1="36" y2="768" stroke="#d07a7a" strokeWidth="1" />
+        <text x="300" y="92" textAnchor="middle" className="lg-head">হালখাতা — ডিসেম্বর ২০২৬</text>
+        <text x="96" y="116" className="lg-col">তারিখ</text><text x="182" y="116" className="lg-col">বিবরণ</text><text x="530" y="116" textAnchor="end" className="lg-col">টাকা</text>
+        {entries.map((e) => {
+          const y = e.marker.y * 800 + 8;
+          const [, m, d] = e.date.split('-');
+          return (
+            <g key={e.id}>
+              <text x="98" y={y} className="lg-ink">{bnDigits(`${+d}/${+m}`)}</text>
+              <text x="182" y={y} className="lg-ink">{e.note}</text>
+              <text x="530" y={y} textAnchor="end" className="lg-ink">{(e.type === 'expense' ? '−' : '') + bnDigits(e.amount.toLocaleString('en-IN'))}</text>
+            </g>
+          );
+        })}
+      </g>
+    </svg>
+  );
+}
+
+// ---------------- EvidenceDrawer ----------------
+export type EvidenceSourceKind = 'statement_row' | 'ledger_entry' | 'declaration' | 'model' | 'correction';
+export interface EvidenceSource { id: string; kind: EvidenceSourceKind; title: string; meta: string; amount?: number; n?: number }
+export interface EvidenceDrawerProps {
+  open?: boolean;
+  onClose?: () => void;
+  label: string;
+  value: number;
+  provenance: Provenance;
+  provenanceSource?: string;
+  sources: EvidenceSource[];
+  /** The viewer for the selected source (StatementPageViewer or LedgerPhotoViewer). */
+  children?: React.ReactNode;
+  /** Render in the document flow (previews, the static mockup's split view) instead of as a fixed side sheet. */
+  inline?: boolean;
+  height?: number;
+}
+const SRC_ICON: Record<EvidenceSourceKind, React.ComponentType<any>> = { statement_row: FileText, ledger_entry: NotebookPen, declaration: UserRound, model: Cpu, correction: Pencil };
+const SRC_GROUP: Record<EvidenceSourceKind, string> = { statement_row: 'Statement rows', ledger_entry: 'Ledger entries', declaration: 'Declarations', model: 'Model output', correction: 'Corrections' };
+/** Side sheet listing every source behind a figure, grouped by kind, with the viewer for the selected one. */
+export function EvidenceDrawer({ open = true, onClose, label, value, provenance, provenanceSource, sources, children, inline, height }: EvidenceDrawerProps) {
+  const close = React.useRef<HTMLButtonElement>(null);
+  React.useEffect(() => {
+    if (!open || inline) return;
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, inline, onClose]);
+  if (!open) return null;
+  const groups = (Object.keys(SRC_GROUP) as EvidenceSourceKind[]).map((k) => ({ k, items: sources.filter((s) => s.kind === k) })).filter((g) => g.items.length);
+  return (
+    <aside className={cx('cl-drawer', inline && 'is-inline')} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-label={`Evidence for ${label}`} style={height ? { height } : undefined}>
+      <header className="cl-drawer__head">
+        <div>
+          <div className="cl-drawer__label">{label}</div>
+          <div className="cl-drawer__value">{formatBDT(value)}</div>
+          <ProvenanceTag kind={provenance} source={provenanceSource} />
+        </div>
+        <button ref={close} type="button" className="cl-close" onClick={onClose} aria-label="Close evidence"><X size={16} strokeWidth={2.4} /></button>
+      </header>
+      <div className="cl-drawer__body">
+        {groups.map((g) => (
+          <section key={g.k} className="cl-drawer__group">
+            <h3 className="cl-section-label">{SRC_GROUP[g.k]} · {g.items.length}</h3>
+            <ol className="cl-srclist">
+              {g.items.map((s) => {
+                const I = SRC_ICON[s.kind];
+                return (
+                  <li key={s.id} className="cl-src">
+                    <span className="cl-src__n">{s.n ?? <I size={14} strokeWidth={1.9} />}</span>
+                    <span className="cl-src__text"><span className="cl-src__title"><Masked value={s.title} kind="text" /></span><span className="cl-src__meta">{s.meta}</span></span>
+                    {s.amount != null && <span className="cl-src__amt">{formatBDT(s.amount, { sign: true })}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+        {children && <div className="cl-drawer__viewer">{children}</div>}
+      </div>
+    </aside>
+  );
+}
+
+// ---------------- ReconcileMatch ----------------
+export interface ReconcileMatchProps {
+  match: {
+    id: string; score: number; reasons: string[];
+    digital: { date: string; amount: number; desc: string; row: number };
+    ledger: { date: string; amount: number; note: string; entry: number };
+  };
+  state?: 'pending' | 'confirmed' | 'rejected' | 'skipped';
+  onDecide?: (s: 'confirmed' | 'rejected' | 'skipped') => void;
+  onUndo?: () => void;
+  onOpenRow?: () => void;
+  onOpenPhoto?: () => void;
+}
+/** One candidate match between a ledger entry and a digital record. Nothing is auto-merged: the officer decides. */
+export function ReconcileMatch({ match, state, onDecide, onUndo, onOpenRow, onOpenPhoto }: ReconcileMatchProps) {
+  const [inner, setInner] = React.useState<'pending' | 'confirmed' | 'rejected' | 'skipped'>('pending');
+  const st = state ?? inner;
+  const decide = (s: 'confirmed' | 'rejected' | 'skipped') => { setInner(s); onDecide?.(s); };
+  const undo = () => { setInner('pending'); onUndo?.(); };
+  return (
+    <article className={cx('cl-match', `is-${st}`)}>
+      <header className="cl-match__head">
+        <h3 className="cl-match__title">Possible duplicate</h3>
+        <span className="cl-score" title="Match score from amount, date, direction and note clues">Match {match.score.toFixed(2)}</span>
+      </header>
+      <div className="cl-match__pair">
+        <div className="cl-match__side">
+          <ProvenanceTag kind="observed" source="statement" />
+          <div className="cl-match__amt">{formatBDT(match.digital.amount)}</div>
+          <div className="cl-match__meta">{formatDate(match.digital.date)} · {match.digital.desc}</div>
+          <button type="button" className="cl-link" onClick={onOpenRow}>Open statement row {match.digital.row + 1}</button>
+        </div>
+        <span className="cl-match__swap" aria-hidden><ArrowLeftRight size={16} strokeWidth={1.9} /></span>
+        <div className="cl-match__side">
+          <ProvenanceTag kind="declared" source="ledger" />
+          <div className="cl-match__amt">{formatBDT(match.ledger.amount)}</div>
+          <div className="cl-match__meta">{formatDate(match.ledger.date)} · <span className="cl-bn">{match.ledger.note}</span></div>
+          <button type="button" className="cl-link" onClick={onOpenPhoto}>Open photo, entry {match.ledger.entry}</button>
+        </div>
+      </div>
+      <ul className="cl-match__why">
+        {match.reasons.map((r) => <li key={r}><Check size={14} strokeWidth={2.4} aria-hidden />{r}</li>)}
+      </ul>
+      {st === 'pending' ? (
+        <footer className="cl-match__actions">
+          <Button variant="filled" onClick={() => decide('confirmed')}>Confirm duplicate</Button>
+          <Button variant="gray" onClick={() => decide('rejected')}>Not a duplicate</Button>
+          <Button variant="plain" onClick={() => decide('skipped')}>Skip</Button>
+        </footer>
+      ) : (
+        <footer className="cl-match__done" role="status">
+          <span>{st === 'confirmed' ? 'Confirmed duplicate · BDT 1,500 counted once' : st === 'rejected' ? 'Marked not a duplicate · both entries counted' : 'Skipped · decide later'}</span>
+          <Button size="sm" variant="plain" icon={Undo2} onClick={undo}>Undo</Button>
+        </footer>
+      )}
+    </article>
+  );
+}
+
+export { mask };

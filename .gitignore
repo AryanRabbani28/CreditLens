@@ -1,0 +1,13 @@
+# dependencies and build output
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env*
+
+# local tooling
+.claude/
+
+# private / not for the public repo
+*.pdf
+assets.zip

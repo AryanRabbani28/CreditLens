@@ -1,0 +1,57 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CreditLens</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-display); overflow: hidden; }
+  .cover { position: relative; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 288px; overflow: hidden; }
+  .art svg { display: block; width: 480px; height: 288px; }
+  .brand { fill: var(--brand); }
+  .deep { fill: var(--brand-strong); }
+  .ink { fill: var(--ink); }
+  .lean { fill: var(--warning); }
+  .blk { rx: var(--radius-xl); }
+  .arc-a { fill: none; stroke: var(--on-brand); stroke-width: 4; opacity: 0.55; }
+  .arc-b { fill: none; stroke: var(--brand); stroke-width: 4; }
+  .words { position: absolute; left: var(--space-8); bottom: var(--space-8); max-width: 440px; }
+  .name { margin: 0; font-size: 72px; line-height: 0.92; font-weight: 700; letter-spacing: -0.035em; color: var(--ink); }
+  .tag { margin: var(--space-3) 0 0 3px; font-family: var(--font-sans); font-size: 14px; line-height: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      brand 176×232 slab bled off the top (the tint colour people know) · brand-strong 120×104 satellite · ink 256×168 bleeding off the right edge · warning disc 40 (a lean week: small, it only means state) ≈ 34% of 960×288
+  arrangement one tall brand slab with satellites, bottoms on one line space-8 above the edge, space-4 gutters
+  pattern     literal motif, the lens: concentric arcs from the slab's bottom-right corner, cut into the slab in on-brand and carried across the ink block in brand, from "every figure opens the evidence behind it"
+  scales      sides in space-2 multiples; gutters space-4; arc pitch space-8 (32); corners radius-xl, the disc rx = half its side; strokes space-1
+-->
+      <defs>
+        <clipPath id="c-brand"><rect x="16" y="-24" width="176" height="232" rx="22"/></clipPath>
+        <clipPath id="c-ink"><rect x="208" y="96" width="288" height="160" rx="22"/></clipPath>
+      </defs>
+      <rect class="brand blk" x="16" y="-24" width="176" height="232" rx="22"/>
+      <rect class="deep blk" x="208" y="-24" width="120" height="104" rx="22"/>
+      <rect class="ink blk" x="208" y="96" width="288" height="160" rx="22"/>
+      <rect class="lean" x="344" y="40" width="40" height="40" rx="20"/>
+      <g clip-path="url(#c-brand)">
+        <circle class="arc-a" cx="192" cy="208" r="32"/><circle class="arc-a" cx="192" cy="208" r="64"/><circle class="arc-a" cx="192" cy="208" r="96"/><circle class="arc-a" cx="192" cy="208" r="128"/><circle class="arc-a" cx="192" cy="208" r="160"/>
+      </g>
+      <g clip-path="url(#c-ink)">
+        <circle class="arc-b" cx="192" cy="208" r="32"/><circle class="arc-b" cx="192" cy="208" r="64"/><circle class="arc-b" cx="192" cy="208" r="96"/><circle class="arc-b" cx="192" cy="208" r="128"/><circle class="arc-b" cx="192" cy="208" r="160"/>
+      </g>
+    </svg>
+  </div>
+  <div class="words">
+    <h1 class="name">CreditLens</h1>
+    <p class="tag">Size the loan to the cash flow.</p>
+  </div>
+</div>
+</body>
+</html>

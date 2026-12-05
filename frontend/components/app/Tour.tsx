@@ -1,0 +1,31 @@
+'use client';
+import { usePathname, useRouter } from 'next/navigation';
+import { TourBar } from '@/components/creditlens/chrome';
+
+const TOUR = [
+  { path: '/', title: 'Welcome', caption: 'Start here: what CreditLens does, who pays and who benefits. Press Next to begin.' },
+  { path: '/officer', title: 'Portfolio', caption: 'Each borrower has a status, never a score. Rina is on Watch: open her profile.' },
+  { path: '/officer/borrowers/rina/intake', title: 'Consent & intake', caption: 'Consent first, then bKash statements, ledger photos and declarations. Nothing is uploaded in this mockup.' },
+  { path: '/officer/borrowers/rina/evidence', title: 'Evidence Map', caption: 'Click any figure to see the statement row or ledger photo behind it.' },
+  { path: '/officer/borrowers/rina/reconcile', title: 'Reconciliation', caption: 'The same BDT 1,500 payment is in both sources. The officer confirms it, so it is counted once.' },
+  { path: '/officer/borrowers/rina/assessment', title: 'Forecast & affordability', caption: 'The cautious P25 estimate, not the median, drives the instalment. Every bar opens its evidence.' },
+  { path: '/officer/borrowers/rina/schedule', title: 'Schedule', caption: 'Same loan, same total: the fitted schedule cuts repayment-pressure weeks from 4 to 1.' },
+  { path: '/officer/borrowers/rina/decision', title: 'Decision', caption: 'The officer decides. Modify or Decline needs a reason, and every decision lands in the override log.' },
+  { path: '/officer/borrowers/rina/alerts', title: 'Early warning', caption: 'A new week arrives: the lean-week map, affordability and schedule recalculate, and a Bangla alert explains why.' },
+  { path: '/borrower/passport', title: 'Passport', caption: 'The borrower chooses what to share, gets a QR link, sees who viewed it and can revoke access.' },
+  { path: '/model-card', title: 'Model card', caption: 'How the forecast is checked against a baseline. Values are illustrative until evaluation on Dec 19–20.' },
+];
+
+export const normPath = (p: string | null) => (p && p.length > 1 ? p.replace(/\/$/, '') : p ?? '/');
+
+export function Tour() {
+  const router = useRouter();
+  const path = normPath(usePathname());
+  const i = TOUR.findIndex((t) => t.path === path);
+  if (i < 0) return null;
+  const t = TOUR[i];
+  return (
+    <TourBar step={i + 1} total={TOUR.length} title={t.title} caption={t.caption}
+      onBack={() => router.push(TOUR[i - 1].path)} onNext={() => router.push(i === TOUR.length - 1 ? '/' : TOUR[i + 1].path)} />
+  );
+}

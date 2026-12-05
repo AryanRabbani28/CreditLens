@@ -1,0 +1,904 @@
+{
+  "synthetic": true,
+  "borrower": {
+    "id": "rina",
+    "name": "Rina Begum",
+    "occupation": "Tea-stall owner",
+    "area": "Mirpur 10, Dhaka",
+    "phone": "01000000089",
+    "wallet": "AC-00004821",
+    "status": "watch",
+    "lastUpdated": "2026-12-04",
+    "dataRange": {
+      "from": "2026-08-17",
+      "to": "2026-12-06"
+    },
+    "weeksOfRecords": 16,
+    "coverage": {
+      "observed": 0.62,
+      "declared": 0.3,
+      "unknown": 0.08
+    }
+  },
+  "weekly": [
+    {
+      "weekStart": "2026-08-17",
+      "inflow": 14200,
+      "outflow": 10100,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-08-24",
+      "inflow": 15100,
+      "outflow": 10600,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-08-31",
+      "inflow": 13600,
+      "outflow": 9900,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-09-07",
+      "inflow": 9400,
+      "outflow": 8200,
+      "lean": true
+    },
+    {
+      "weekStart": "2026-09-14",
+      "inflow": 8900,
+      "outflow": 7900,
+      "lean": true
+    },
+    {
+      "weekStart": "2026-09-21",
+      "inflow": 13900,
+      "outflow": 10200,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-09-28",
+      "inflow": 15400,
+      "outflow": 10800,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-10-05",
+      "inflow": 16200,
+      "outflow": 11300,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-10-12",
+      "inflow": 15000,
+      "outflow": 10700,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-10-19",
+      "inflow": 12600,
+      "outflow": 9600,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-10-26",
+      "inflow": 9300,
+      "outflow": 8100,
+      "lean": true
+    },
+    {
+      "weekStart": "2026-11-02",
+      "inflow": 14400,
+      "outflow": 10300,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-11-09",
+      "inflow": 15200,
+      "outflow": 10700,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-11-16",
+      "inflow": 15800,
+      "outflow": 11000,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-11-23",
+      "inflow": 14100,
+      "outflow": 10200,
+      "lean": false
+    },
+    {
+      "weekStart": "2026-11-30",
+      "inflow": 9850,
+      "outflow": 8300,
+      "lean": true
+    }
+  ],
+  "existingInstalment": 1500,
+  "summary": {
+    "avgWeeklyIncome": 13306,
+    "volatility": 19.4,
+    "leanWeeks": 4,
+    "obligations": 1500,
+    "reconciledLastWeek": 9850
+  },
+  "transactions": [
+    {
+      "id": "t1",
+      "date": "2026-11-30",
+      "description": "Cash in · Agent 3391",
+      "amount": 2000,
+      "direction": "in",
+      "category": "Business income",
+      "confidence": 0.62,
+      "reason": "Evening cash-in after market hours",
+      "provenance": "observed",
+      "row": 0,
+      "flags": [],
+      "correction": {
+        "from": "Cash-in (unclassified)",
+        "to": "Business income",
+        "by": "Officer Tania",
+        "at": "2026-12-04"
+      }
+    },
+    {
+      "id": "t2",
+      "date": "2026-12-01",
+      "description": "Merchant payment received · TrxID 9F4KD2821",
+      "amount": 1500,
+      "direction": "in",
+      "category": "Business income",
+      "confidence": 0.91,
+      "reason": "Recurring payee, weekly cadence",
+      "provenance": "observed",
+      "row": 1,
+      "flags": [
+        "possible_duplicate"
+      ]
+    },
+    {
+      "id": "t3",
+      "date": "2026-12-01",
+      "description": "Payment · Tea leaf wholesaler",
+      "amount": 2200,
+      "direction": "out",
+      "category": "Business expense",
+      "confidence": 0.88,
+      "reason": "Known supplier, every Monday",
+      "provenance": "observed",
+      "row": 2,
+      "flags": []
+    },
+    {
+      "id": "t4",
+      "date": "2026-12-02",
+      "description": "Send money to 01000000731",
+      "amount": 1500,
+      "direction": "out",
+      "category": "Loan repayment",
+      "confidence": 0.82,
+      "reason": "Same amount every Tuesday",
+      "provenance": "observed",
+      "row": 3,
+      "flags": [
+        "possible_lender_payment"
+      ]
+    },
+    {
+      "id": "t5",
+      "date": "2026-12-03",
+      "description": "Mobile recharge",
+      "amount": 200,
+      "direction": "out",
+      "category": "Household",
+      "confidence": 0.95,
+      "reason": "Recharge pattern",
+      "provenance": "observed",
+      "row": 4,
+      "flags": []
+    },
+    {
+      "id": "t6",
+      "date": "2026-12-03",
+      "description": "Received from 01000000905",
+      "amount": 2850,
+      "direction": "in",
+      "category": "Business income",
+      "confidence": 0.77,
+      "reason": "Many small senders, weekday daytime",
+      "provenance": "observed",
+      "row": 5,
+      "flags": []
+    },
+    {
+      "id": "t7",
+      "date": "2026-12-04",
+      "description": "Cash out · Agent 1180",
+      "amount": 3000,
+      "direction": "out",
+      "category": "Household",
+      "confidence": 0.58,
+      "reason": "Cash-out may be household or stock purchase",
+      "provenance": "inferred",
+      "row": 6,
+      "flags": [
+        "balance_inconsistency"
+      ]
+    },
+    {
+      "id": "t8",
+      "date": "2026-12-05",
+      "description": "Payment · Milk supplier",
+      "amount": 650,
+      "direction": "out",
+      "category": "Business expense",
+      "confidence": 0.86,
+      "reason": "Known supplier",
+      "provenance": "observed",
+      "row": 7,
+      "flags": []
+    }
+  ],
+  "statementPage": {
+    "documentId": "doc-rina-dec",
+    "page": 1,
+    "widthPt": 595,
+    "heightPt": 842,
+    "holder": "Rina Begum",
+    "wallet": "01000000089",
+    "period": "30 Nov – 06 Dec 2026",
+    "opening": 2350,
+    "rows": [
+      {
+        "date": "30/11/26",
+        "trx": "7HQ2K1180",
+        "desc": "Cash in · Agent 3391",
+        "credit": 2000,
+        "balance": 4350,
+        "bbox": [
+          36,
+          212,
+          559,
+          234
+        ]
+      },
+      {
+        "date": "01/12/26",
+        "trx": "9F4KD2821",
+        "desc": "Merchant payment received",
+        "credit": 1500,
+        "balance": 5850,
+        "bbox": [
+          36,
+          236,
+          559,
+          258
+        ]
+      },
+      {
+        "date": "01/12/26",
+        "trx": "9F4LA0377",
+        "desc": "Payment · Tea leaf wholesaler",
+        "debit": 2200,
+        "balance": 3650,
+        "bbox": [
+          36,
+          260,
+          559,
+          282
+        ]
+      },
+      {
+        "date": "02/12/26",
+        "trx": "9F5BC6610",
+        "desc": "Send money to",
+        "pii": "01000000731",
+        "debit": 1500,
+        "balance": 2150,
+        "bbox": [
+          36,
+          284,
+          559,
+          306
+        ]
+      },
+      {
+        "date": "03/12/26",
+        "trx": "9F6DE1945",
+        "desc": "Mobile recharge",
+        "debit": 200,
+        "balance": 1950,
+        "bbox": [
+          36,
+          308,
+          559,
+          330
+        ]
+      },
+      {
+        "date": "03/12/26",
+        "trx": "9F6FX3302",
+        "desc": "Received from",
+        "pii": "01000000905",
+        "credit": 2850,
+        "balance": 4800,
+        "bbox": [
+          36,
+          332,
+          559,
+          354
+        ]
+      },
+      {
+        "date": "04/12/26",
+        "trx": "9F7GH8814",
+        "desc": "Cash out · Agent 1180",
+        "debit": 3000,
+        "balance": 1700,
+        "bbox": [
+          36,
+          356,
+          559,
+          378
+        ]
+      },
+      {
+        "date": "05/12/26",
+        "trx": "9F8JK2290",
+        "desc": "Payment · Milk supplier",
+        "debit": 650,
+        "balance": 1050,
+        "bbox": [
+          36,
+          380,
+          559,
+          402
+        ]
+      }
+    ],
+    "piiBoxes": [
+      [
+        118,
+        104,
+        214,
+        120
+      ],
+      [
+        118,
+        124,
+        206,
+        140
+      ],
+      [
+        263,
+        287,
+        330,
+        303
+      ],
+      [
+        263,
+        335,
+        330,
+        351
+      ]
+    ]
+  },
+  "ledger": {
+    "photo": {
+      "id": "photo-1",
+      "width": 600,
+      "height": 800,
+      "takenAt": "2026-12-04T11:20:00"
+    },
+    "entries": [
+      {
+        "id": "l1",
+        "n": 1,
+        "date": "2026-11-30",
+        "amount": 1200,
+        "type": "income",
+        "note": "চা বিক্রি",
+        "marker": {
+          "x": 0.105,
+          "y": 0.255
+        }
+      },
+      {
+        "id": "l2",
+        "n": 2,
+        "date": "2026-12-01",
+        "amount": 1500,
+        "type": "income",
+        "note": "বিকাশে পেমেন্ট",
+        "marker": {
+          "x": 0.105,
+          "y": 0.355
+        }
+      },
+      {
+        "id": "l3",
+        "n": 3,
+        "date": "2026-12-02",
+        "amount": 900,
+        "type": "income",
+        "note": "চা বিক্রি",
+        "marker": {
+          "x": 0.105,
+          "y": 0.455
+        }
+      },
+      {
+        "id": "l4",
+        "n": 4,
+        "date": "2026-12-03",
+        "amount": 800,
+        "type": "income",
+        "note": "চা বিক্রি",
+        "marker": {
+          "x": 0.105,
+          "y": 0.555
+        }
+      },
+      {
+        "id": "l5",
+        "n": 5,
+        "date": "2026-12-04",
+        "amount": 600,
+        "type": "income",
+        "note": "বিস্কুট বিক্রি",
+        "marker": {
+          "x": 0.105,
+          "y": 0.655
+        }
+      },
+      {
+        "id": "l6",
+        "n": 6,
+        "date": "2026-12-04",
+        "amount": 450,
+        "type": "expense",
+        "note": "দুধ",
+        "marker": {
+          "x": 0.105,
+          "y": 0.755
+        }
+      }
+    ]
+  },
+  "reconciliation": {
+    "match": {
+      "id": "m1",
+      "score": 0.92,
+      "digital": {
+        "date": "2026-12-01",
+        "amount": 1500,
+        "direction": "in",
+        "desc": "Merchant payment received",
+        "row": 1
+      },
+      "ledger": {
+        "date": "2026-12-01",
+        "amount": 1500,
+        "type": "income",
+        "note": "বিকাশে পেমেন্ট",
+        "entry": 2
+      },
+      "reasons": [
+        "Same amount (BDT 1,500)",
+        "Same date",
+        "Same direction (money in)",
+        "Ledger note says \"paid by bKash\""
+      ]
+    },
+    "summary": [
+      {
+        "key": "digital",
+        "label": "Digital income records",
+        "value": 6350
+      },
+      {
+        "key": "ledger",
+        "label": "Ledger income (photographed pages)",
+        "value": 5000
+      },
+      {
+        "key": "dup",
+        "label": "Confirmed duplicate",
+        "value": -1500
+      },
+      {
+        "key": "total",
+        "label": "Reconciled income estimate",
+        "value": 9850
+      }
+    ]
+  },
+  "forecast": [
+    {
+      "weekStart": "2026-12-07",
+      "horizon": 1,
+      "p25": 12300,
+      "p50": 14000,
+      "p75": 15600,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2026-12-14",
+      "horizon": 2,
+      "p25": 11600,
+      "p50": 13400,
+      "p75": 15100,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2026-12-21",
+      "horizon": 3,
+      "p25": 12100,
+      "p50": 14000,
+      "p75": 15800,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2026-12-28",
+      "horizon": 4,
+      "p25": 12000,
+      "p50": 13900,
+      "p75": 15700,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-01-04",
+      "horizon": 5,
+      "p25": 11400,
+      "p50": 13700,
+      "p75": 15900,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-01-11",
+      "horizon": 6,
+      "p25": 11200,
+      "p50": 13600,
+      "p75": 16000,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-01-18",
+      "horizon": 7,
+      "p25": 11000,
+      "p50": 13500,
+      "p75": 16100,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-01-25",
+      "horizon": 8,
+      "p25": 10700,
+      "p50": 13400,
+      "p75": 16200,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-02-01",
+      "horizon": 9,
+      "p25": 10500,
+      "p50": 13300,
+      "p75": 16300,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-02-08",
+      "horizon": 10,
+      "p25": 10300,
+      "p50": 13300,
+      "p75": 16400,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-02-15",
+      "horizon": 11,
+      "p25": 10100,
+      "p50": 13200,
+      "p75": 16500,
+      "baseline": 13500
+    },
+    {
+      "weekStart": "2027-02-22",
+      "horizon": 12,
+      "p25": 9900,
+      "p50": 13100,
+      "p75": 16600,
+      "baseline": 13500
+    }
+  ],
+  "affordability": [
+    {
+      "key": "income",
+      "label": "Conservative income (P25)",
+      "labelBn": "সতর্ক আয় অনুমান (P25)",
+      "value": 12000,
+      "kind": "start",
+      "provenance": "forecast",
+      "note": "Average P25, weeks 1–4"
+    },
+    {
+      "key": "business",
+      "label": "Business expenses",
+      "labelBn": "ব্যবসার খরচ",
+      "value": -4000,
+      "kind": "minus",
+      "provenance": "observed"
+    },
+    {
+      "key": "household",
+      "label": "Household expenses",
+      "labelBn": "সংসারের খরচ",
+      "value": -3500,
+      "kind": "minus",
+      "provenance": "declared"
+    },
+    {
+      "key": "instalments",
+      "label": "Existing instalments",
+      "labelBn": "চলমান কিস্তি",
+      "value": -1500,
+      "kind": "minus",
+      "provenance": "observed"
+    },
+    {
+      "key": "buffer",
+      "label": "Safety buffer",
+      "labelBn": "নিরাপত্তা সঞ্চয়",
+      "value": -1500,
+      "kind": "minus",
+      "provenance": "inferred",
+      "note": "Lender policy: 12.5% of income"
+    },
+    {
+      "key": "remaining",
+      "label": "Remaining capacity",
+      "labelBn": "অবশিষ্ট সামর্থ্য",
+      "value": 1500,
+      "kind": "subtotal",
+      "provenance": "forecast"
+    },
+    {
+      "key": "cap",
+      "label": "Lender policy cap",
+      "labelBn": "প্রতিষ্ঠানের সীমা",
+      "value": 1800,
+      "kind": "cap",
+      "provenance": "declared",
+      "note": "15% of conservative income"
+    },
+    {
+      "key": "recommended",
+      "label": "Recommended maximum instalment",
+      "labelBn": "সুপারিশকৃত সর্বোচ্চ কিস্তি",
+      "value": 1500,
+      "kind": "result",
+      "provenance": "forecast"
+    }
+  ],
+  "schedule": {
+    "weeks": [
+      {
+        "weekStart": "2026-12-07",
+        "rigid": 1400,
+        "fitted": 1500,
+        "capacityP25": 1700
+      },
+      {
+        "weekStart": "2026-12-14",
+        "rigid": 1400,
+        "fitted": 1100,
+        "capacityP25": 1250
+      },
+      {
+        "weekStart": "2026-12-21",
+        "rigid": 1400,
+        "fitted": 1500,
+        "capacityP25": 1650
+      },
+      {
+        "weekStart": "2026-12-28",
+        "rigid": 1400,
+        "fitted": 1500,
+        "capacityP25": 1600
+      },
+      {
+        "weekStart": "2027-01-04",
+        "rigid": 1400,
+        "fitted": 1450,
+        "capacityP25": 1550
+      },
+      {
+        "weekStart": "2027-01-11",
+        "rigid": 1400,
+        "fitted": 1150,
+        "capacityP25": 1200
+      },
+      {
+        "weekStart": "2027-01-18",
+        "rigid": 1400,
+        "fitted": 1500,
+        "capacityP25": 1700
+      },
+      {
+        "weekStart": "2027-01-25",
+        "rigid": 1400,
+        "fitted": 1500,
+        "capacityP25": 1650
+      },
+      {
+        "weekStart": "2027-02-01",
+        "rigid": 1400,
+        "fitted": 1450,
+        "capacityP25": 1600
+      },
+      {
+        "weekStart": "2027-02-08",
+        "rigid": 1400,
+        "fitted": 1300,
+        "capacityP25": 1300
+      },
+      {
+        "weekStart": "2027-02-15",
+        "rigid": 1400,
+        "fitted": 1500,
+        "capacityP25": 1700
+      },
+      {
+        "weekStart": "2027-02-22",
+        "rigid": 1400,
+        "fitted": 1500,
+        "capacityP25": 1750
+      },
+      {
+        "weekStart": "2027-03-01",
+        "rigid": 1400,
+        "fitted": 1450,
+        "capacityP25": 1650
+      },
+      {
+        "weekStart": "2027-03-08",
+        "rigid": 1400,
+        "fitted": 1400,
+        "capacityP25": 1350
+      },
+      {
+        "weekStart": "2027-03-15",
+        "rigid": 1400,
+        "fitted": 1300,
+        "capacityP25": 1700
+      },
+      {
+        "weekStart": "2027-03-22",
+        "rigid": 1400,
+        "fitted": 1300,
+        "capacityP25": 1800
+      }
+    ],
+    "rigid": {
+      "principal": 20000,
+      "serviceCharge": 2400,
+      "totalRepayment": 22400,
+      "maturity": "2027-03-22",
+      "pressureWeeks": 4
+    },
+    "fitted": {
+      "principal": 20000,
+      "serviceCharge": 2400,
+      "totalRepayment": 22400,
+      "maturity": "2027-03-22",
+      "pressureWeeks": 1
+    },
+    "constraints": [
+      "Max shift ±300 BDT per week",
+      "Minimum instalment BDT 1,100",
+      "Maturity unchanged",
+      "Total repayment unchanged"
+    ]
+  },
+  "alert": {
+    "id": "a1",
+    "type": "falling_inflows",
+    "triggeredAt": "2026-12-04T15:05:00",
+    "titleBn": "আয় কমে যাচ্ছে",
+    "titleEn": "Falling inflows",
+    "bn": "এই ঋণগ্রহীতার গত সপ্তাহের আয় আগের চার সপ্তাহের গড়ের চেয়ে ২৬% কম। ১৪ ডিসেম্বরের সপ্তাহে কিস্তি দিতে চাপ হতে পারে। একজন নতুন প্রাপককে প্রতি সপ্তাহে ৭০০ টাকা পাঠানো হচ্ছে।",
+    "en": "Last week's income was 26% below the previous four-week average. The week of 14 Dec may be a repayment-pressure week. A new payee is receiving BDT 700 every week.",
+    "rule": "4-week average inflow down more than 20% · window 2 Nov – 6 Dec",
+    "facts": [
+      "Week of 30 Nov inflow: BDT 9,850",
+      "Previous 4-week average: BDT 13,325",
+      "New outflow: BDT 700 weekly to an unregistered payee (inferred)",
+      "P50 for week of 14 Dec down 22%"
+    ],
+    "cached": true
+  },
+  "changes": [
+    {
+      "area": "Lean-week map",
+      "before": "No lean week in next 4",
+      "after": "Week of 14 Dec projected lean (P50 −22%)",
+      "tone": "warning"
+    },
+    {
+      "area": "Affordability",
+      "before": "BDT 1,500",
+      "after": "BDT 1,100",
+      "tone": "critical"
+    },
+    {
+      "area": "Schedule",
+      "before": "1 pressure week",
+      "after": "2 pressure weeks",
+      "tone": "critical"
+    },
+    {
+      "area": "Detected",
+      "before": "—",
+      "after": "New recurring outflow BDT 700 weekly (inferred, confirm)",
+      "tone": "info"
+    }
+  ],
+  "passport": {
+    "token": "k7Qm2xLp",
+    "url": "https://creditlens.app/p/k7Qm2xLp",
+    "createdAt": "2026-12-04T15:00:00",
+    "expiresAt": "2026-12-11T15:00:00",
+    "fields": [
+      "Income summary",
+      "Lean weeks",
+      "Obligations",
+      "Repayment history"
+    ],
+    "fieldsBn": [
+      "আয়ের সারাংশ",
+      "কম আয়ের সপ্তাহ",
+      "চলমান ঋণ",
+      "কিস্তি পরিশোধের ইতিহাস"
+    ],
+    "views": 3,
+    "accessLog": [
+      {
+        "at": "2026-12-04T15:12:00",
+        "viewer": "Lender (phone)"
+      },
+      {
+        "at": "2026-12-04T15:40:00",
+        "viewer": "Unknown viewer"
+      },
+      {
+        "at": "2026-12-04T16:02:00",
+        "viewer": "Lender (laptop)"
+      }
+    ]
+  },
+  "modelCardCalibration": {
+    "illustrative": true,
+    "rows": [
+      {
+        "quantile": "P25",
+        "target": 75,
+        "observed": 74
+      },
+      {
+        "quantile": "P50",
+        "target": 50,
+        "observed": 53
+      },
+      {
+        "quantile": "P75",
+        "target": 25,
+        "observed": 21
+      }
+    ]
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "synthetic": true,
+  "borrowers": [
+    {
+      "id": "rina",
+      "name": "Rina Begum",
+      "occupation": "Tea-stall owner",
+      "area": "Mirpur 10",
+      "status": "watch",
+      "lastUpdated": "2026-12-04",
+      "daysSinceUpdate": 0,
+      "openAlerts": 1,
+      "nextInstalment": {
+        "date": "2026-12-08",
+        "amount": 1500
+      },
+      "leanWeeksNext4": 1,
+      "synthetic": true
+    },
+    {
+      "id": "moriom",
+      "name": "Moriom Khatun",
+      "occupation": "Vegetable vendor",
+      "area": "Kawran Bazar",
+      "status": "alert",
+      "lastUpdated": "2026-12-03",
+      "daysSinceUpdate": 1,
+      "openAlerts": 2,
+      "nextInstalment": {
+        "date": "2026-12-07",
+        "amount": 1200
+      },
+      "leanWeeksNext4": 2,
+      "synthetic": true
+    },
+    {
+      "id": "shahana",
+      "name": "Shahana Akter",
+      "occupation": "Tailor",
+      "area": "Mohammadpur",
+      "status": "healthy",
+      "lastUpdated": "2026-12-02",
+      "daysSinceUpdate": 2,
+      "openAlerts": 0,
+      "nextInstalment": {
+        "date": "2026-12-09",
+        "amount": 1800
+      },
+      "leanWeeksNext4": 0,
+      "synthetic": true
+    },
+    {
+      "id": "nasima",
+      "name": "Nasima Parvin",
+      "occupation": "Poultry rearing",
+      "area": "Savar",
+      "status": "stale",
+      "lastUpdated": "2026-11-11",
+      "daysSinceUpdate": 23,
+      "openAlerts": 1,
+      "nextInstalment": {
+        "date": "2026-12-10",
+        "amount": 1000
+      },
+      "leanWeeksNext4": 0,
+      "synthetic": true
+    },
+    {
+      "id": "ayesha",
+      "name": "Ayesha Siddika",
+      "occupation": "Beauty parlour",
+      "area": "Uttara",
+      "status": "insufficient_evidence",
+      "lastUpdated": "2026-12-01",
+      "daysSinceUpdate": 3,
+      "openAlerts": 0,
+      "leanWeeksNext4": 0,
+      "synthetic": true
+    },
+    {
+      "id": "kulsum",
+      "name": "Kulsum Begum",
+      "occupation": "Fish seller",
+      "area": "Keraniganj",
+      "status": "healthy",
+      "lastUpdated": "2026-12-03",
+      "daysSinceUpdate": 1,
+      "openAlerts": 0,
+      "nextInstalment": {
+        "date": "2026-12-08",
+        "amount": 1400
+      },
+      "leanWeeksNext4": 0,
+      "synthetic": true
+    },
+    {
+      "id": "jahanara",
+      "name": "Jahanara Bibi",
+      "occupation": "Grocery (mudi dokan)",
+      "area": "Badda",
+      "status": "watch",
+      "lastUpdated": "2026-12-02",
+      "daysSinceUpdate": 2,
+      "openAlerts": 0,
+      "nextInstalment": {
+        "date": "2026-12-11",
+        "amount": 2000
+      },
+      "leanWeeksNext4": 1,
+      "synthetic": true
+    },
+    {
+      "id": "rokeya",
+      "name": "Rokeya Sultana",
+      "occupation": "Handicrafts",
+      "area": "Bashundhara",
+      "status": "new",
+      "lastUpdated": "2026-12-04",
+      "daysSinceUpdate": 0,
+      "openAlerts": 0,
+      "leanWeeksNext4": 0,
+      "synthetic": true
+    }
+  ]
+}
