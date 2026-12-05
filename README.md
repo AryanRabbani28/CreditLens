@@ -18,7 +18,7 @@ A cash-flow affordability copilot for microfinance loan officers in Bangladesh. 
 | Lean Canvas / Pitch Deck (Google Drive PDF) | _TODO_ |
 | Video pitch (YouTube, max 3 min) | _TODO_ |
 | Code repository | https://github.com/AryanRabbani28/CreditLens |
-| Frontend mockup (deployed) | _TODO_ |
+| Frontend mockup (deployed) | https://credit-len-s.netlify.app/ |
 
 ## Round 1 status: static mockup only
 
@@ -64,13 +64,29 @@ Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to 
 
 | Tool | Used for |
 |---|---|
-| Claude (Anthropic), via Claude Code | Design system, frontend specification, README and mockup code |
+| Claude (Anthropic), via Claude Code | Design system, frontend specification, README and mockup code; scripting the pitch video's screen recordings, text cards and edit |
+| Chatterbox (Resemble AI, MIT) | Pitch video narration: an AI voice cloned from the presenter's own voice, labelled on screen as "AI voice (cloned narrator)" |
 
 ### AI-generated media
 
 | Item | Label |
 |---|---|
 | Halkhata (paper ledger) placeholder drawing (`frontend/components/creditlens/evidence.tsx`, `docs/design-system/assets/Mock/halkhata-placeholder.svg`) | Shown in the UI with the visible label "AI-generated placeholder". |
+
+### Pitch video tools
+
+The pitch video is built in code; no stock footage or video-editing software.
+
+| Tool | Licence | Used for |
+|---|---|---|
+| Chatterbox | MIT | AI narration, cloned from the presenter's voice (see AI tools above) |
+| faster-whisper (Whisper) | MIT | Word timings that cue every cut, animation and the burned-in subtitles |
+| Playwright with headless Chrome | Apache 2.0 | Frame-by-frame screen recordings of the deployed mockup, driven by a script |
+| Remotion | Remotion licence (free for individuals and teams up to 3) | Text cards, zooms, subtitles and final assembly |
+| FFmpeg | LGPL / GPL | Encoding and voice mastering (loudness normalisation) |
+| Inter (via `@remotion/google-fonts`) | OFL | Typeface on the video's text cards |
+
+The demo footage is a recording of the real mockup with its synthetic data; the video says so on screen, and states that the AI steps shown are designed, not yet built. The bKash statement and halkhata ledger images on the problem card are synthetic; the ledger keeps its "AI-generated placeholder" label.
 
 ### Open-source libraries and fonts
 
