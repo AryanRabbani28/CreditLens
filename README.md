@@ -87,13 +87,6 @@ Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to 
 
 None. The Round 1 mockup makes no external API calls.
 
-## Team
-
-| Name | Role |
-|---|---|
-| Aryan Rabbani Puonno | _TODO_ |
-| _TODO_ | _TODO_ |
-
 ## License
 
 [MIT](LICENSE). The team keeps ownership of the product and code (rulebook §7.1).
