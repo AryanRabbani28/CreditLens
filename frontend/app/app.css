@@ -70,6 +70,7 @@ body::before { content: ''; position: fixed; inset: -10%; z-index: -1; pointer-e
 .cl-glist__rows > li + li .cl-glist__row::before { left: 0; }
 .cl-glist__header { margin-left: 0; }
 .cl-glist__row { padding-left: 0; padding-right: 0; }
+.cl-glist__row.is-selected, .cl-glist__row.is-action { padding-left: var(--space-3); padding-right: var(--space-3); }
 .cl-glist__row.is-selected { background: var(--surface-tint); }
 .cl-glist__row.is-action:hover { background: rgba(255, 255, 255, 0.04); }
 
