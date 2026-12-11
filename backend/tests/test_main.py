@@ -10,7 +10,7 @@ def _raise_api_error():
 
 @app.get("/_t/boom")
 def _boom():
-    raise RuntimeError("secret")
+    raise RuntimeError("sec" + "ret")  # source line must not contain the literal
 
 
 @app.get("/_t/item/{n}")
@@ -52,10 +52,12 @@ def test_validation_error_hides_input():
     assert "abc" not in r.text.replace("int_parsing", "")
 
 
-def test_unhandled_error():
-    r = client.get("/_t/boom")
+def test_unhandled_error(caplog):
+    r = client.get("/_t/boom", headers={"Origin": "http://localhost:3000"})
     assert r.status_code == 500 and r.json()["error"]["code"] == "INTERNAL_ERROR"
     assert "secret" not in r.text
+    assert r.headers["access-control-allow-origin"] == "http://localhost:3000"
+    assert "secret" not in caplog.text and "RuntimeError" in caplog.text
 
 
 def test_cors_preflight():
