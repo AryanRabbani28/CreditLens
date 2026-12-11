@@ -19,3 +19,8 @@ DHAKA = timezone(timedelta(hours=6))
 
 def dhaka_today() -> date:
     return datetime.now(DHAKA).date()
+
+
+def get_db():
+    with SessionLocal() as session:
+        yield session

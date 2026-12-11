@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
-from app.main import ApiError, app
+from app.errors import ApiError
+from app.main import app
 
 
 @app.get("/_t/api-error")

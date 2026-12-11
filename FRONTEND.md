@@ -450,7 +450,9 @@ type BorrowerStatus = 'healthy' | 'watch' | 'alert' | 'stale' | 'insufficient_ev
 
 interface BorrowerSummary {
   id: string; name: string; occupation: string; area: string;
-  status: BorrowerStatus; lastUpdated: string; openAlerts: number;
+  status: BorrowerStatus; lastUpdated: string;
+  daysSinceUpdate: number; // server-derived: Dhaka today − lastUpdated
+  openAlerts: number;
   nextInstalment?: { date: string; amount: number }; leanWeeksNext4: number;
   synthetic: boolean;
 }

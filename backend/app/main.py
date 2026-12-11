@@ -9,13 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from app.errors import ApiError
+from app.routers import borrowers
+
 app = FastAPI(title="CreditLens API")
+app.include_router(borrowers.router)
 logger = logging.getLogger("creditlens")
-
-
-class ApiError(Exception):
-    def __init__(self, status: int, code: str, message: str, details: dict | None = None):
-        self.status, self.code, self.message, self.details = status, code, message, details
 
 
 def _error(status: int, code: str, message: str, details: dict | None = None) -> JSONResponse:
