@@ -18,7 +18,7 @@ Read next, in this order:
 
 | Rule | What the agent must do |
 |---|---|
-| Build window is **11 Dec 2026 12:00 PM – 20 Dec 11:59 PM**; code freeze **21 Dec 2:00 PM** | Never write backend, database, API or AI/ML code outside the window. After the freeze, make no commits at all. On 21 Dec before 2:00 PM, only setup, integration and UI polish. |
+| Build window is **11 Dec 2026 12:00 PM – 20 Dec 11:59 PM**; code freeze **21 Dec 2:00 PM** | Never write backend, database, API or AI/ML code outside the window. After the freeze, make no commits at all. On 21 Dec, only setup, integration and UI polish, and only from 10:00 AM to 12:30 PM (rulebook §5.2). |
 | Every member who writes code commits from **their own** GitHub account | Commit only under the git identity already configured on this machine. Never change `user.name` / `user.email`, never commit "on behalf of" a teammate, never push someone else's work. |
 | Commits on at least **8 of 10** build days | Commit small and often. A day's work is several commits, not one. |
 | No bulk upload of pre-written code | Never paste in large blocks of code written outside the window or copied from another project. Build incrementally, in the repo, during the window. |
@@ -243,7 +243,7 @@ Examples:
 | 17–18 Dec | Passport, alerts, Bangla explanations, privacy mode | `security-review`, `agent-skills:security-auditor`, `claude-api` (if Claude), `design:ux-copy` |
 | 19 Dec | Feature freeze, evaluation, tests | `engineering:testing-strategy`, `design:accessibility-review`, `agent-skills:performance-optimization`, `ponytail:ponytail-debt` |
 | 20 Dec | Fixes, rehearsal, backup | `agent-skills:shipping-and-launch`, `engineering:deploy-checklist`, `understanding-check:understanding-check` |
-| 21 Dec | Polish only until 2:00 PM | `engineering:deploy-checklist` |
+| 21 Dec | Polish only, 10:00 AM – 12:30 PM; freeze 2:00 PM | `engineering:deploy-checklist` |
 
 ### 4.7 Limits
 
