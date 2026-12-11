@@ -1,19 +1,10 @@
-import { Banner } from '@/components/creditlens/feedback';
-import { borrowers } from '@/components/creditlens/fixtures';
+import { mockSource } from '@/lib/data/mock';
 
-export function generateStaticParams() {
-  return borrowers.map((b) => ({ id: b.id }));
+// ponytail: static export only builds pages for borrower ids known at build time; borrowers created later get no page until the static export is dropped (needed by Day 17 for /p/[token]).
+export async function generateStaticParams() {
+  return (await mockSource.listBorrowers()).map((b) => ({ id: b.id }));
 }
 
-export default async function BorrowerLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const b = borrowers.find((x) => x.id === id);
-  return (
-    <>
-      {b?.status === 'stale' && (
-        <Banner tone="warning" title={`Records last updated ${b.daysSinceUpdate} days ago. Stale records cannot support a current health assessment.`} />
-      )}
-      {children}
-    </>
-  );
+export default function BorrowerLayout({ children }: { children: React.ReactNode }) {
+  return children;
 }

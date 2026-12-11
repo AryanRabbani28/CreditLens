@@ -4,8 +4,10 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft, PanelLeft } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Toolbar } from '@/components/creditlens/chrome';
-import { SegmentedControl, StatusChip } from '@/components/creditlens/core';
-import { borrowers } from '@/components/creditlens/fixtures';
+import { Button, SegmentedControl, StatusChip } from '@/components/creditlens/core';
+import { Banner } from '@/components/creditlens/feedback';
+import { useBorrower } from '@/lib/data/hooks';
+import { ApiError } from '@/lib/data/source';
 import { cx, Masked, useLang } from '@/components/creditlens/util';
 import { borrowerNav, officerNav } from '@/components/creditlens/screens/shared';
 import { normPath } from './Tour';
@@ -81,14 +83,31 @@ function Rail({ items, value, onPick }: { items: RailItem[]; value?: string; onP
 
 function BorrowerLine({ id }: { id: string }) {
   const { newWeekUploaded } = useDemo();
-  const b = borrowers.find((x) => x.id === id);
-  if (!b) return null;
+  const lang = useLang();
+  const { data: b, error, isPending, refetch } = useBorrower(id);
+  if (isPending) {
+    return <div className="app-dateline app-identity" aria-busy="true"><span className="cl-skeleton" style={{ width: '16rem' }} /></div>;
+  }
+  if (error || !b) {
+    const notFound = error instanceof ApiError && error.code === 'BORROWER_NOT_FOUND';
+    return (
+      <div className="app-dateline app-identity">
+        <span>{notFound ? (lang === 'bn' ? 'ঋণগ্রহীতাকে পাওয়া যায়নি' : 'Borrower not found') : (lang === 'bn' ? 'এই ঋণগ্রহীতার তথ্য লোড করা যায়নি' : "Couldn't load this borrower")}</span>
+        {!notFound && <Button size="sm" onClick={() => refetch()}>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Try again'}</Button>}
+      </div>
+    );
+  }
   return (
-    <div className="app-dateline app-identity">
-      <span className="cl-avatar" aria-hidden>{initials(b.name)}</span>
-      <span><Masked value={b.name} /> · {b.occupation} · {b.area}</span>
-      <StatusChip status={b.id === 'rina' && newWeekUploaded ? 'alert' : b.status} size="sm" />
-    </div>
+    <>
+      <div className="app-dateline app-identity">
+        <span className="cl-avatar" aria-hidden>{initials(b.name)}</span>
+        <span><Masked value={b.name} /> · {b.occupation} · {b.area}</span>
+        <StatusChip status={b.id === 'rina' && newWeekUploaded ? 'alert' : b.status} size="sm" />
+      </div>
+      {b.status === 'stale' && (
+        <Banner tone="warning" title={`Records last updated ${b.daysSinceUpdate} days ago. Stale records cannot support a current health assessment.`} />
+      )}
+    </>
   );
 }
 
