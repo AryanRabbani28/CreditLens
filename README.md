@@ -20,32 +20,46 @@ A cash-flow affordability copilot for microfinance loan officers in Bangladesh. 
 | Code repository | https://github.com/AryanRabbani28/CreditLens |
 | Frontend mockup (deployed) | https://credit-len-s.netlify.app/ |
 
-## Round 1 status: static mockup only
+## Status: build phase (11–20 December 2026)
 
-This repository was created on 5 December 2026 and currently holds **only the Round 1 static frontend mockup and its documentation**, as the rulebook requires before 11 December 2026, 12:00 PM (§3.2, §5.3):
+The Round 1 submission is tagged [`round-1-mockup`](https://github.com/AryanRabbani28/CreditLens/tree/round-1-mockup) (commit `0832abf`, 5 December 2026). That version holds only the static frontend mockup and its documentation, as the rulebook required before 11 December 2026, 12:00 PM (§3.2, §5.3). All backend, database and AI/ML code in this repository was written after that, during the build phase.
 
-- No backend, database, API integration or AI/ML code.
-- No API routes, server actions or network calls; the site is a static export.
-- Every borrower, phone number, statement and figure is synthetic and comes from fixtures in `frontend/lib/mock.ts`.
+Built so far:
 
-Backend, data and AI work starts in the build phase (11–20 December 2026) with daily commits from each coding member's own account.
+- A FastAPI backend on PostgreSQL with borrower list and detail endpoints, a seed script, and tables for consents, documents, statement pages and transactions.
+- The evaluation label format and metrics, and a synthetic cash-flow generator for the 8 demo borrowers.
+- A frontend data layer that reads borrowers from either the mock fixtures or the live API.
+- CI on every push to `main` and every pull request: ruff and pytest for the backend, a type check and build for the frontend.
+
+Every borrower, phone number, statement and figure in the repository and the demo is synthetic.
+
+The frontend runs at https://credit-len-s.netlify.app/ and the API at https://creditlens-8hrm.onrender.com/health. The API is on a free plan that sleeps when idle, so the first request after a pause can take up to a minute.
 
 ## Repository layout
 
 ```
-frontend/              Next.js static mockup (the deployed site)
+frontend/              Next.js frontend (the deployed site)
   app/                 routes: landing, officer, borrower, shared passport (p/), model card
   components/          UI components (CreditLens design system)
+  lib/data/            data layer: mock and HTTP sources, response schemas
   lib/mock.ts          synthetic fixtures
   design/tokens.json   design tokens (source of truth)
   scripts/             tokens → CSS generator
   public/fonts/        self-hosted fonts and their licences
+backend/               FastAPI API
+  app/                 routes, database models, response schemas
+  app/engine/          pure functions: transaction categories, synthetic cash flow
+  eval/                ground-truth label format and evaluation metrics
+  tests/               pytest, synthetic data only
+  seed.py              recreate tables and load the synthetic borrowers
 docs/design-system/    design system: tokens, component specs, previews, mock assets
 FRONTEND.md            frontend specification
 LICENSE                MIT
 ```
 
 ## Run locally
+
+Frontend:
 
 ```bash
 cd frontend
@@ -54,7 +68,19 @@ npm run dev       # http://localhost:3000
 npm run build     # static export to frontend/out/
 ```
 
-Deploy `frontend/` to Vercel (framework: Next.js; the static export needs no configuration). Start at `/` and follow the guided tour bar.
+The frontend uses the mock fixtures by default. To read from an API instead, set `NEXT_PUBLIC_DATA_SOURCE=http` and `NEXT_PUBLIC_API_BASE_URL` (for example `http://localhost:8000`). Start at `/` and follow the guided tour bar.
+
+Backend (Python 3.13):
+
+```bash
+cd backend
+pip install -r requirements.txt
+python seed.py --reset          # uses DATABASE_URL, or a local SQLite file if it is not set
+uvicorn app.main:app --reload   # http://localhost:8000/docs
+pytest
+```
+
+The backend reads `DATABASE_URL` and `ALLOWED_ORIGINS` (comma-separated CORS origins) from the environment.
 
 Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to regenerate `app/tokens.css`.
 
