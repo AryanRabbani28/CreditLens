@@ -98,6 +98,13 @@ The demo footage is a recording of the real mockup with its synthetic data; the 
 | qrcode-generator | MIT | Passport QR code |
 | Inter (Google Fonts, self-hosted by `next/font` at build) | OFL | UI typeface (Latin) |
 | Geist Mono, Noto Sans Bengali | OFL | Monospace figures and Bangla text (licence texts in `frontend/public/fonts/`) |
+| FastAPI | MIT | Backend API framework |
+| Uvicorn | BSD-3-Clause | ASGI server |
+| SQLAlchemy | MIT | Database access |
+| psycopg | LGPL-3.0 | PostgreSQL driver |
+| pytest | MIT | Backend tests |
+| HTTPX | BSD-3-Clause | Test client for the API |
+| Ruff | MIT | Python linting |
 
 ### Outside APIs
 
