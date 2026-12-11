@@ -29,6 +29,8 @@ Read next, in this order:
 
 Commit messages: imperative, one line, what changed (`Add bKash PDF parser with row positions`). **Do not add `Co-Authored-By` or any AI attribution trailer.** AI use is disclosed once, in the README.
 
+**Agents never commit or push on their own.** Stage and review changes, then wait until the team member you are working with explicitly says to commit. A go-ahead covers that one commit, not later ones.
+
 ---
 
 ## 2. Product rules (invariants; never break them)
