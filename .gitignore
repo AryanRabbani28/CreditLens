@@ -11,3 +11,19 @@ out/
 # private / not for the public repo
 *.pdf
 assets.zip
+
+# local planning notes (shared with the team directly, never pushed)
+docs/plan/
+
+# real, consented borrower data (statements, ledger photos, labels): never commit
+data/private/
+
+# graphify knowledge-graph output (regenerate locally)
+graphify-out/
+
+# python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.db
