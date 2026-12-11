@@ -95,6 +95,8 @@ The demo footage is a recording of the real mockup with its synthetic data; the 
 | Next.js, React, React DOM | MIT | Frontend framework |
 | TypeScript | Apache 2.0 | Language and type checking |
 | lucide-react | ISC | Icons |
+| TanStack Query | MIT | Data fetching, caching and loading states |
+| Zod | MIT | Checking API responses against the data contract |
 | qrcode-generator | MIT | Passport QR code |
 | Inter (Google Fonts, self-hosted by `next/font` at build) | OFL | UI typeface (Latin) |
 | Geist Mono, Noto Sans Bengali | OFL | Monospace figures and Bangla text (licence texts in `frontend/public/fonts/`) |
@@ -105,6 +107,16 @@ The demo footage is a recording of the real mockup with its synthetic data; the 
 | pytest | MIT | Backend tests |
 | HTTPX2 | BSD-3-Clause | Test client for the API |
 | Ruff | MIT | Python linting |
+
+### Hosting
+
+All on free tiers, Singapore region where a region is chosen.
+
+| Service | Used for |
+|---|---|
+| Netlify | Hosting the frontend |
+| Render | Hosting the FastAPI backend (web service) |
+| Neon | Hosted PostgreSQL database |
 
 ### Outside APIs
 

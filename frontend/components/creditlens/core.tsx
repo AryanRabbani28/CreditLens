@@ -6,7 +6,7 @@ import {
   CircleCheck, Eye, TriangleAlert, Clock, CircleDashed, UserPlus, FileCheck2, NotebookPen, Sparkles, TrendingUp, Pencil, FlaskConical,
 } from 'lucide-react';
 import { cx, Lang, Provenance, useLang } from './util';
-import type { BorrowerStatus } from './fixtures';
+import type { BorrowerStatus } from '@/lib/data/types';
 
 export const ICON = { size: 16, strokeWidth: 1.75 } as const;
 

@@ -2,14 +2,8 @@
 // Shapes follow FRONTEND.md §8.2. Every number here is pre-computed: components only lay it out.
 // Phone numbers use the unallocated 010 prefix so none can belong to a real person.
 import type { Provenance } from './util';
-
-export type BorrowerStatus = 'healthy' | 'watch' | 'alert' | 'stale' | 'insufficient_evidence' | 'new';
-
-export interface BorrowerSummary {
-  id: string; name: string; occupation: string; area: string; status: BorrowerStatus;
-  lastUpdated: string; daysSinceUpdate: number; openAlerts: number;
-  nextInstalment?: { date: string; amount: number }; leanWeeksNext4: number; synthetic: true;
-}
+import type { BorrowerStatus, BorrowerSummary } from '@/lib/data/types';
+export type { BorrowerStatus, BorrowerSummary };
 
 export const borrowers: BorrowerSummary[] = [
   { id: 'rina', name: 'Rina Begum', occupation: 'Tea-stall owner', area: 'Mirpur 10', status: 'watch', lastUpdated: '2026-12-04', daysSinceUpdate: 0, openAlerts: 1, nextInstalment: { date: '2026-12-08', amount: 1500 }, leanWeeksNext4: 1, synthetic: true },
