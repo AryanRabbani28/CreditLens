@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint
+from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -28,3 +28,80 @@ class Borrower(Base):
     next_instalment_amount: Mapped[int | None]  # whole taka
     lean_weeks_next4: Mapped[int]
     synthetic: Mapped[bool]
+
+
+class Consent(Base):
+    __tablename__ = "consents"
+    __table_args__ = (
+        CheckConstraint("scope IN ('statements', 'ledger', 'passport')", name="ck_consents_scope"),
+        CheckConstraint("given_by IN ('borrower', 'officer')", name="ck_consents_given_by"),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    scope: Mapped[str]
+    given_by: Mapped[str]
+    given_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Document(Base):
+    # No filename or password column on purpose: filenames can carry names, passwords are never stored.
+    __tablename__ = "documents"
+    __table_args__ = (CheckConstraint("kind IN ('bkash_pdf', 'bkash_csv')", name="ck_documents_kind"),)
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    kind: Mapped[str]
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    page_count: Mapped[int | None]
+
+
+class StatementPage(Base):
+    __tablename__ = "statement_pages"
+
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"), primary_key=True)
+    page: Mapped[int] = mapped_column(primary_key=True)  # 1-based
+    width_pt: Mapped[float]
+    height_pt: Mapped[float]
+    image_path: Mapped[str | None]
+    # [x0, top, x1, bottom] in PDF points, top-left origin
+    pii_boxes: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+    __table_args__ = (
+        UniqueConstraint("document_id", "page", "row_index", name="uq_transactions_row"),
+        CheckConstraint("amount_paisa > 0", name="ck_transactions_amount_paisa"),
+        CheckConstraint("direction IN ('in', 'out')", name="ck_transactions_direction"),
+        CheckConstraint(
+            "category_confidence IS NULL OR (category_confidence >= 0 AND category_confidence <= 1)",
+            name="ck_transactions_category_confidence",
+        ),
+        CheckConstraint(
+            "provenance IN ('observed', 'declared', 'inferred', 'forecast')",
+            name="ck_transactions_provenance",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id"))
+    page: Mapped[int]
+    row_index: Mapped[int]  # 0-based within the page
+    # PDF points, top-left origin
+    bbox_x0: Mapped[float]
+    bbox_top: Mapped[float]
+    bbox_x1: Mapped[float]
+    bbox_bottom: Mapped[float]
+    date: Mapped[date]
+    description: Mapped[str]
+    amount_paisa: Mapped[int]  # always positive; 1 taka = 100 paisa
+    direction: Mapped[str]
+    balance_paisa: Mapped[int | None]  # running balance as printed
+    category: Mapped[str | None]
+    category_confidence: Mapped[float | None]
+    category_reason: Mapped[str | None]
+    provenance: Mapped[str] = mapped_column(default="observed")
+    # e.g. possible_lender_payment, balance_inconsistency, possible_duplicate
+    flags: Mapped[list] = mapped_column(JSON, default=list)
