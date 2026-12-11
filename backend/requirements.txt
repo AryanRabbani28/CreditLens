@@ -3,5 +3,5 @@ uvicorn[standard]==0.56.0
 sqlalchemy==2.1.10
 psycopg[binary]==3.3.10
 pytest==9.2.0
-httpx==0.29.0
+httpx2==2.18.1
 ruff==0.17.7

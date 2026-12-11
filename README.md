@@ -103,7 +103,7 @@ The demo footage is a recording of the real mockup with its synthetic data; the 
 | SQLAlchemy | MIT | Database access |
 | psycopg | LGPL-3.0 | PostgreSQL driver |
 | pytest | MIT | Backend tests |
-| HTTPX | BSD-3-Clause | Test client for the API |
+| HTTPX2 | BSD-3-Clause | Test client for the API |
 | Ruff | MIT | Python linting |
 
 ### Outside APIs
