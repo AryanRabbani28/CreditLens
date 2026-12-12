@@ -133,6 +133,8 @@ The demo footage is a recording of the real mockup with its synthetic data; the 
 | pytest | MIT | Backend tests |
 | HTTPX2 | BSD-3-Clause | Test client for the API |
 | Ruff | MIT | Python linting |
+| ReportLab | BSD-3-Clause | Generating synthetic statement PDFs for parser tests |
+| pypdf | BSD-3-Clause | Checking synthetic statement PDFs in tests |
 
 ### Hosting
 

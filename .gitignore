@@ -10,6 +10,7 @@ out/
 
 # private / not for the public repo
 *.pdf
+!backend/tests/fixtures/*.pdf
 assets.zip
 
 # local planning notes (shared with the team directly, never pushed)

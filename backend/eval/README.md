@@ -8,8 +8,10 @@ Ground truth is one CSV row per statement row, with these columns:
 - `page`: 1-based page number.
 - `row`: 0-based row index within the page (matches the transactions table).
 - `date`: ISO `YYYY-MM-DD`.
-- `description`: the text as printed.
-- `amount`: taka as printed, always positive.
+- `description`: the text as printed. Synthetic statement fixtures use
+  `<Transaction Type> | <Transaction Details>` (details unwrapped, single spaces),
+  and the parser must produce the same.
+- `amount`: taka as a plain decimal with 2 places and no thousands separator (e.g. `69000.00`), always positive.
 - `direction`: `in` or `out`.
 - `true_category`: one of the ten slugs below.
 - `duplicate_of`: `doc_id:page:row` of the row this one duplicates (for example
