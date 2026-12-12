@@ -212,6 +212,30 @@ def test_oversize_body_rejected_before_routing(env, monkeypatch):
     assert r.status_code == 413 and r.json()["error"]["code"] == "FILE_TOO_LARGE"
 
 
+def test_chunked_oversize_body_rejected(env, monkeypatch):
+    # Unknown borrower: only the middleware can answer 413 (the endpoint would say 404).
+    client, engine = env
+    monkeypatch.setattr(documents, "MAX_UPLOAD_BYTES", 1000)
+    head =b'--B\r\nContent-Disposition: form-data; name="file"; filename="s.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-'
+    parts = [head] + [b"0" * 1000] * 100 + [b"\r\n--B--\r\n"]
+    r = client.post("/borrowers/no-such-borrower/documents", content=(p for p in parts), headers={"content-type": "multipart/form-data; boundary=B"})
+    assert "content-length" not in r.request.headers
+    assert r.status_code == 413 and r.json()["error"]["code"] == "FILE_TOO_LARGE"
+    assert counts(engine) == [0, 0, 0]
+
+
+def test_non_numeric_content_length(env):
+    client, _ = env
+    r = client.post(URL, content=b"x", headers={"content-length": "abc"})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "INVALID_CONTENT_LENGTH"
+
+
+def test_normal_upload_under_limit_middleware(env):
+    client, _ = env
+    consent(client)
+    assert upload(client, RINA, PW).status_code == 201
+
+
 def test_revoke_consent(env):
     client, _ = env
     consent(client)

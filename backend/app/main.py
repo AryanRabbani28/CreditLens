@@ -61,14 +61,54 @@ async def _catch_all(request: Request, call_next):
         return _error(500, "INTERNAL_ERROR", "Something went wrong.")
 
 
-@app.middleware("http")
-async def _limit_upload(request: Request, call_next):
-    # ponytail: chunked uploads have no Content-Length and bypass this; a host-level body limit is the real ceiling.
-    size = request.headers.get("content-length")
-    if (request.method == "POST" and request.url.path.endswith("/documents")
-            and size and size.isdigit() and int(size) > documents.MAX_UPLOAD_BYTES + 64 * 1024):
-        return _error(413, "FILE_TOO_LARGE", "The file is larger than 10 MB.")
-    return await call_next(request)
+class _LimitUpload:
+    # ponytail: the server still accepts the TCP stream up to the limit before refusing; a host/proxy body limit would cut it earlier.
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if not (scope["type"] == "http" and scope["method"] == "POST" and scope["path"].endswith("/documents")):
+            return await self.app(scope, receive, send)
+        limit = documents.MAX_UPLOAD_BYTES + 64 * 1024
+        too_large = _error(413, "FILE_TOO_LARGE", "The file is larger than 10 MB.")
+        size = dict(scope["headers"]).get(b"content-length")
+        if size is not None:
+            if not size.isdigit():
+                return await _error(400, "INVALID_CONTENT_LENGTH", "Content-Length is not a number.")(scope, receive, send)
+            if int(size) > limit:
+                return await too_large(scope, receive, send)
+            return await self.app(scope, receive, send)
+
+        total, over = 0, False
+
+        async def counted_receive():
+            nonlocal total, over
+            if over:
+                return {"type": "http.request", "body": b"", "more_body": False}
+            msg = await receive()
+            if msg["type"] == "http.request":
+                total += len(msg.get("body", b""))
+                if total > limit:
+                    over = True
+                    return {"type": "http.request", "body": b"", "more_body": False}
+            return msg
+
+        refused = False
+
+        async def guarded_send(msg):
+            nonlocal refused
+            if refused:
+                return
+            if over and msg["type"] == "http.response.start":
+                refused = True
+                return await too_large(scope, receive, send)
+            await send(msg)
+
+        await self.app(scope, counted_receive, guarded_send)
+
+
+# Added before CORS so it sits inside CORS (errors keep CORS headers) and outside _catch_all.
+app.add_middleware(_LimitUpload)
 
 
 origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000")
