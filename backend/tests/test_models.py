@@ -36,8 +36,8 @@ def test_full_chain_round_trip():
                 next_instalment_amount=None, lean_weeks_next4=0, synthetic=True,
             ),
             Consent(id="c1", borrower_id="b1", scope="statements", given_by="borrower", given_at=NOW),
-            Document(id="d1", borrower_id="b1", kind="bkash_pdf", uploaded_at=NOW, page_count=1),
-            StatementPage(document_id="d1", page=1, width_pt=595.0, height_pt=842.0, pii_boxes=[[1, 2, 3, 4]]),
+            Document(id="d1", borrower_id="b1", kind="bkash_pdf", uploaded_at=NOW, page_count=1, sha256="ab"),
+            StatementPage(document_id="d1", page=1, width_pt=595.0, height_pt=842.0, pii_boxes=[[1, 2, 3, 4]], png_raw=b"a", png_masked=b"b"),
             make_txn(),
         ])
         s.commit()
@@ -45,12 +45,13 @@ def test_full_chain_round_trip():
         assert (t.bbox_x0, t.bbox_top, t.bbox_x1, t.bbox_bottom) == (10.0, 20.0, 300.0, 32.0)
         assert t.amount_paisa == 150000
         assert t.provenance == "observed"
-        assert t.flags == []
-        assert s.scalars(select(StatementPage)).one().pii_boxes == [[1, 2, 3, 4]]
+        assert t.flags == [] and t.fee_paisa == 0 and t.time is None
+        page = s.scalars(select(StatementPage)).one()
+        assert page.pii_boxes == [[1, 2, 3, 4]] and (page.png_raw, page.png_masked) == (b"a", b"b")
         assert s.scalars(select(Consent)).one().revoked_at is None
 
 
-@pytest.mark.parametrize("bad", [{"direction": "sideways"}, {"provenance": "guessed"}, {"amount_paisa": 0}])
+@pytest.mark.parametrize("bad", [{"direction": "sideways"}, {"provenance": "guessed"}, {"amount_paisa": 0}, {"fee_paisa": 5}])
 def test_check_constraints_reject_bad_values(bad):
     with Session(make_engine()) as s:
         s.add(make_txn(**bad))
@@ -61,6 +62,16 @@ def test_check_constraints_reject_bad_values(bad):
 def test_duplicate_row_position_rejected():
     with Session(make_engine()) as s:
         s.add_all([make_txn(id="t1"), make_txn(id="t2")])
+        with pytest.raises(IntegrityError):
+            s.commit()
+
+
+def test_duplicate_document_hash_per_borrower_rejected():
+    with Session(make_engine()) as s:
+        s.add_all([
+            Document(id=i, borrower_id="b1", kind="bkash_pdf", uploaded_at=NOW, page_count=1, sha256="ab")
+            for i in ("d1", "d2")
+        ])
         with pytest.raises(IntegrityError):
             s.commit()
 

@@ -10,10 +10,12 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.errors import ApiError
-from app.routers import borrowers
+from app.routers import borrowers, consents, documents
 
 app = FastAPI(title="CreditLens API")
 app.include_router(borrowers.router)
+app.include_router(consents.router)
+app.include_router(documents.router)
 logger = logging.getLogger("creditlens")
 
 
@@ -57,6 +59,16 @@ async def _catch_all(request: Request, call_next):
             "".join(traceback.format_tb(exc.__traceback__)),
         )
         return _error(500, "INTERNAL_ERROR", "Something went wrong.")
+
+
+@app.middleware("http")
+async def _limit_upload(request: Request, call_next):
+    # ponytail: chunked uploads have no Content-Length and bypass this; a host-level body limit is the real ceiling.
+    size = request.headers.get("content-length")
+    if (request.method == "POST" and request.url.path.endswith("/documents")
+            and size and size.isdigit() and int(size) > documents.MAX_UPLOAD_BYTES + 64 * 1024):
+        return _error(413, "FILE_TOO_LARGE", "The file is larger than 10 MB.")
+    return await call_next(request)
 
 
 origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000")

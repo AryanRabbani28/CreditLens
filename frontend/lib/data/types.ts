@@ -17,3 +17,20 @@ export const BorrowerSummarySchema = z.looseObject({
   synthetic: z.boolean(),
 });
 export type BorrowerSummary = z.infer<typeof BorrowerSummarySchema>;
+
+export const DocumentWarningSchema = z.looseObject({
+  code: z.string(),
+  page: z.number().optional(),
+  rowIndex: z.number().optional(),
+});
+export type DocumentWarning = z.infer<typeof DocumentWarningSchema>;
+
+export const DocumentSummarySchema = z.looseObject({
+  documentId: z.string(),
+  pageCount: z.number(),
+  rowCount: z.number(),
+  dateFrom: z.string(),
+  dateTo: z.string(),
+  warnings: z.array(DocumentWarningSchema),
+});
+export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;

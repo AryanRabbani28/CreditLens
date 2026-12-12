@@ -439,6 +439,10 @@ type SourceRef =
   | { kind: 'model'; modelId: string; version: string; quantile?: 'p25' | 'p50' | 'p75';
       inputs: SourceRef[]; assumptions: string[] };
 
+interface DocumentWarning { code: string; page?: number; rowIndex?: number }  // totals_mismatch, pii_name_not_found, balance_inconsistency, possible_duplicate
+interface DocumentSummary { documentId: string; pageCount: number; rowCount: number;
+  dateFrom: string; dateTo: string; warnings: DocumentWarning[] }
+
 interface Correction { from: string; to: string; by: string; at: string; note?: string }
 
 interface TracedValue {
@@ -527,8 +531,9 @@ Written here as documentation only; agree with the backend team on Dec 11.
 |---|---|---|
 | GET | `/borrowers` | Portfolio |
 | GET | `/borrowers/{id}` | Profile header |
-| POST | `/borrowers/{id}/consent` | Intake |
-| POST | `/borrowers/{id}/documents` (multipart, optional password) | Statement upload |
+| POST | `/borrowers/{id}/consent` | Intake. Body `{ scope: 'statements' \| 'ledger' \| 'passport', givenBy: 'borrower' \| 'officer' }`; 201 `{ id, scope, givenBy, givenAt }` |
+| DELETE | `/borrowers/{id}/consent/{scope}` | Revoke. Sets `revokedAt` on active consents of that scope; 204. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_NOT_FOUND` 404 (no active consent of that scope) |
+| POST | `/borrowers/{id}/documents` (multipart, optional password) | Statement upload. Fields `file`, optional `password`; 201 `DocumentSummary`. Errors: `CONSENT_REQUIRED` 403, `FILE_TOO_LARGE` 413, `UNSUPPORTED_FILE` 415, `DUPLICATE_DOCUMENT` 409 (`details.documentId`), `PASSWORD_REQUIRED` / `WRONG_PASSWORD` / `UNREADABLE_PDF` / `UNRECOGNISED_LAYOUT` / `UNREADABLE_ROW` / `TOO_MANY_PAGES` / `RENDER_FAILED` 422 |
 | GET | `/documents/{docId}/pages/{n}` | Statement page image + boxes + PII boxes |
 | GET | `/borrowers/{id}/transactions` | Evidence table |
 | PATCH | `/transactions/{txId}` | Recategorise (records correction) |

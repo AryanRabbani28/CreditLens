@@ -136,6 +136,7 @@ The demo footage is a recording of the real mockup with its synthetic data; the 
 | ReportLab | BSD-3-Clause | Generating synthetic statement PDFs for parser tests |
 | pypdf | BSD-3-Clause | Checking synthetic statement PDFs in tests |
 | pdfplumber (with pdfminer.six, pypdfium2, Pillow) | MIT (pdfminer.six MIT, pypdfium2 Apache-2.0 / BSD-3-Clause, Pillow MIT-CMU) | Reading bKash statement PDFs: words with positions |
+| python-multipart | Apache-2.0 | Reading file uploads in the API |
 
 ### Hosting
 

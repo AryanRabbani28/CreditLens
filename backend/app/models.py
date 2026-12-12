@@ -1,6 +1,14 @@
+import datetime as dt
 from datetime import date, datetime
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    LargeBinary,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -48,13 +56,17 @@ class Consent(Base):
 class Document(Base):
     # No filename or password column on purpose: filenames can carry names, passwords are never stored.
     __tablename__ = "documents"
-    __table_args__ = (CheckConstraint("kind IN ('bkash_pdf', 'bkash_csv')", name="ck_documents_kind"),)
+    __table_args__ = (
+        CheckConstraint("kind IN ('bkash_pdf', 'bkash_csv')", name="ck_documents_kind"),
+        UniqueConstraint("borrower_id", "sha256", name="uq_documents_borrower_sha256"),
+    )
 
     id: Mapped[str] = mapped_column(primary_key=True)
     borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
     kind: Mapped[str]
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     page_count: Mapped[int | None]
+    sha256: Mapped[str]  # hash of the uploaded bytes, to refuse exact re-uploads; not PII
 
 
 class StatementPage(Base):
@@ -64,7 +76,10 @@ class StatementPage(Base):
     page: Mapped[int] = mapped_column(primary_key=True)  # 1-based
     width_pt: Mapped[float]
     height_pt: Mapped[float]
-    image_path: Mapped[str | None]
+    # Images live in the DB because the host's disk is wiped on restart.
+    # Privacy mode must only ever serve png_masked.
+    png_raw: Mapped[bytes | None] = mapped_column(LargeBinary)
+    png_masked: Mapped[bytes | None] = mapped_column(LargeBinary)
     # [x0, top, x1, bottom] in PDF points, top-left origin
     pii_boxes: Mapped[list] = mapped_column(JSON, default=list)
 
@@ -75,6 +90,7 @@ class Transaction(Base):
         UniqueConstraint("document_id", "page", "row_index", name="uq_transactions_row"),
         CheckConstraint("amount_paisa > 0", name="ck_transactions_amount_paisa"),
         CheckConstraint("direction IN ('in', 'out')", name="ck_transactions_direction"),
+        CheckConstraint("fee_paisa <= 0", name="ck_transactions_fee_paisa"),
         CheckConstraint(
             "category_confidence IS NULL OR (category_confidence >= 0 AND category_confidence <= 1)",
             name="ck_transactions_category_confidence",
@@ -95,9 +111,11 @@ class Transaction(Base):
     bbox_x1: Mapped[float]
     bbox_bottom: Mapped[float]
     date: Mapped[date]
+    time: Mapped[dt.time | None]  # time of day as printed
     description: Mapped[str]
     amount_paisa: Mapped[int]  # always positive; 1 taka = 100 paisa
     direction: Mapped[str]
+    fee_paisa: Mapped[int] = mapped_column(default=0)  # zero or negative, as printed
     balance_paisa: Mapped[int | None]  # running balance as printed
     category: Mapped[str | None]
     category_confidence: Mapped[float | None]

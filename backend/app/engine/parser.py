@@ -1,4 +1,5 @@
 import io
+import logging
 import re
 from bisect import bisect_right
 from datetime import date, datetime
@@ -8,6 +9,9 @@ import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 from pdfplumber.utils.exceptions import PdfminerException
 from PIL import ImageDraw
+
+# pdfminer logs every token it reads (statement text, names, phone numbers) at DEBUG.
+logging.getLogger("pdfminer").setLevel(logging.WARNING)
 
 
 class ParseError(Exception):

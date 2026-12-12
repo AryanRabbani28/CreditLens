@@ -26,3 +26,25 @@ class BorrowerSummary(CamelModel):
     next_instalment: NextInstalment | None = None
     lean_weeks_next4: int
     synthetic: bool
+
+
+class ConsentRecord(CamelModel):
+    id: str
+    scope: Literal["statements", "ledger", "passport"]
+    given_by: Literal["borrower", "officer"]
+    given_at: datetime.datetime
+
+
+class DocumentWarning(CamelModel):
+    code: str
+    page: int | None = None
+    row_index: int | None = None
+
+
+class DocumentSummary(CamelModel):
+    document_id: str
+    page_count: int
+    row_count: int
+    date_from: datetime.date
+    date_to: datetime.date
+    warnings: list[DocumentWarning]
