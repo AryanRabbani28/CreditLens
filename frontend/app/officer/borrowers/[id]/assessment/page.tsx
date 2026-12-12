@@ -22,6 +22,7 @@ const declared = (id: string): EvidenceSource => {
 function stepEvidence(step: WaterfallStep): { provenanceSource: string; sources: EvidenceSource[]; viewer?: React.ReactNode } {
   switch (step.key) {
     case 'business': return { provenanceSource: 'borrower', sources: [declared('d2')] };
+    case 'other_income': return { provenanceSource: 'borrower', sources: [declared('d4')] };
     case 'household': return { provenanceSource: 'borrower', sources: [declared('d1')] };
     case 'instalments': return {
       provenanceSource: 'bKash statement',

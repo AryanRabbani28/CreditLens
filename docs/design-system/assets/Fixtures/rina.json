@@ -619,12 +619,21 @@
   "affordability": [
     {
       "key": "income",
-      "label": "Conservative income (P25)",
-      "labelBn": "সতর্ক আয় অনুমান (P25)",
+      "label": "Conservative business income (P25)",
+      "labelBn": "ব্যবসার সতর্ক আয় অনুমান (P25)",
       "value": 12000,
       "kind": "start",
       "provenance": "forecast",
       "note": "Average P25, weeks 1–4"
+    },
+    {
+      "key": "other_income",
+      "label": "Other household income",
+      "labelBn": "পরিবারের অন্যান্য আয়",
+      "value": 2000,
+      "kind": "plus",
+      "provenance": "declared",
+      "note": "Husband, day labour"
     },
     {
       "key": "business",
@@ -638,7 +647,7 @@
       "key": "household",
       "label": "Household expenses",
       "labelBn": "সংসারের খরচ",
-      "value": -3500,
+      "value": -5250,
       "kind": "minus",
       "provenance": "declared"
     },
@@ -654,7 +663,7 @@
       "key": "buffer",
       "label": "Safety buffer",
       "labelBn": "নিরাপত্তা সঞ্চয়",
-      "value": -1500,
+      "value": -1750,
       "kind": "minus",
       "provenance": "inferred",
       "note": "Lender policy: 12.5% of income"
@@ -671,7 +680,7 @@
       "key": "cap",
       "label": "Lender policy cap",
       "labelBn": "প্রতিষ্ঠানের সীমা",
-      "value": 1800,
+      "value": 2100,
       "kind": "cap",
       "provenance": "declared",
       "note": "15% of conservative income"

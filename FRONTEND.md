@@ -66,7 +66,7 @@ A deployed, clickable, static walkthrough of the core user flow for one syntheti
 |---|---|---|
 | 1 | Landing `/` | One-line value ("Size the loan to the cash flow"), who pays, who benefits, SDG 8.10 / 5.a, **Start the demo** button. |
 | 2 | Portfolio `/officer` | 6–8 seeded borrowers with status chips (Healthy, Watch, Alert, Stale, Insufficient evidence), last-updated dates. |
-| 3 | Intake `/officer/borrowers/rina/intake` | bKash upload (with password field), halkhata photo + entry form split screen, household expenses, obligations, consent. Buttons advance the tour; nothing is uploaded. |
+| 3 | Intake `/officer/borrowers/rina/intake` | bKash upload (with password field), halkhata photo + entry form split screen, household expenses, obligations, other household income, consent. Buttons advance the tour; nothing is uploaded. |
 | 4 | Evidence Map `/officer/borrowers/rina/evidence` | Weekly inflow/outflow chart, lean weeks shaded, provenance tags. Clicking a figure opens the evidence drawer with a **pre-rendered statement page and a highlighted row**, or the **ledger photo with a marker**. |
 | 5 | Reconciliation | The 6,350 + 5,000 − 1,500 = 9,850 example as a review list with "Confirm duplicate / Not a duplicate". |
 | 6 | Forecast & affordability | Fan chart (P25–P75 band, P50 line), affordability waterfall ending at 1,500 BDT. |
@@ -161,7 +161,7 @@ Four sections, completable in any order, with a progress checklist at the top.
 1. **Consent.** Plain Bangla and English text: what is collected, why, who sees it, how to revoke. Checkbox + who gave consent (borrower / officer on borrower's behalf) + timestamp. Intake stays disabled until consent is recorded.
 2. **Mobile-money statements.** Drag-and-drop or picker for bKash PDF/CSV. Password field shown when the backend reports the PDF is encrypted. Upload progress, then a parse summary: pages, rows, date range, warnings (e.g. "running balance mismatch on page 3 row 12"). The password is sent once with the request and never stored in state, logs, URLs or local storage.
 3. **Halkhata (paper ledger) photos — NEW.** See §6.2. Capture with camera on mobile (`<input type="file" accept="image/*" capture="environment">`) or upload on desktop; then the split-screen entry view.
-4. **Declarations.** Household expenses, business expenses, existing obligations (lender, instalment, frequency, remaining). Each saved row is tagged *Declared* with who declared it and when.
+4. **Declarations.** Household expenses, business expenses, existing obligations (lender, instalment, frequency, remaining), other household income (who earns it as a role: spouse, child, parent or other, never a name; amount; frequency). Each saved row is tagged *Declared* with who declared it and when.
 
 - **AC:** officer can complete intake on a 360 px-wide phone; every saved item later appears in the Evidence Map with its source; consent missing blocks intake with a clear message.
 
@@ -181,7 +181,8 @@ Four sections, completable in any order, with a progress checklist at the top.
 
 ### 5.6 Assessment: forecast + affordability `/officer/borrowers/[id]/assessment`
 - **Forecast fan chart** (§7.3): history (observed) then forecast with P25–P75 band and P50 line; horizon zones 1–4 weeks ("Actionable"), 5–12 ("Higher uncertainty"), 13–52 ("Illustrative scenario only"). Baseline line toggle (recent median / seasonal naive) to show the model is compared against something.
-- **Affordability waterfall:** conservative income (P25) → minus business expenses → household expenses → existing instalments → safety buffer → remaining capacity → lender policy cap → recommended maximum instalment. Each bar is a `TracedFigure`.
+- **Affordability waterfall:** conservative business income (P25) → plus other household income (declared) → plus regular remittances (observed) → minus business expenses → household expenses → existing instalments → safety buffer → remaining capacity → lender policy cap → recommended maximum instalment. Plus-steps appear only when non-zero. Each bar is a `TracedFigure`.
+- **Regular remittances:** statement rows of type Remittance Received (or rows the officer marks as remittance) count as income only when they arrived in at least 3 of the last 4 calendar months; the weekly amount is the smallest of those monthly totals × 12 ÷ 52; shown as its own step with provenance observed and the rows as sources; irregular remittances appear on the Evidence Map but are not counted.
 - **Assumptions panel:** data coverage, history length, which quantile drives the estimate, policy settings in force (link to settings).
 - **Insufficient evidence state:** if the backend returns it, replace the waterfall with the exact message **"Insufficient evidence to estimate repayment capacity."** plus what is missing (e.g. "No household expense declaration", "Fewer than 8 weeks of records").
 - **AC:** no chart shows a forecast as observed; the insufficient-evidence state is reachable with a seeded borrower.
@@ -477,6 +478,13 @@ interface LedgerEntry { id: string; photoId: string; date: string; amount: numbe
   type: 'income' | 'expense' | 'credit_given' | 'repayment_received';
   marker?: { x: number; y: number }; note?: string }
 
+interface Declaration { id: string; borrowerId: string;
+  kind: 'household_expense' | 'business_expense' | 'obligation' | 'other_income';
+  amount: number; frequency: 'weekly' | 'monthly';
+  lender?: string; remainingInstalments?: number;     // obligation only
+  earner?: 'spouse' | 'child' | 'parent' | 'other';   // other_income only: a role, never a name
+  declaredBy: 'borrower' | 'officer'; declaredAt: string }
+
 interface StatementPage { documentId: string; page: number; imageUrl: string;
   widthPt: number; heightPt: number; piiBoxes: [number, number, number, number][] }
 
@@ -539,7 +547,7 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | PATCH | `/transactions/{txId}` | Recategorise (records correction) |
 | POST | `/borrowers/{id}/ledger-photos` | Halkhata upload |
 | POST/PATCH/DELETE | `/ledger-photos/{photoId}/entries` | Ledger entry form |
-| POST | `/borrowers/{id}/declarations` | Expenses and obligations |
+| POST | `/borrowers/{id}/declarations` | Expenses, obligations and other household income (body: `Declaration` without `id`, `declaredAt`) |
 | GET | `/borrowers/{id}/evidence-map` | Weekly chart, summary figures, coverage |
 | GET | `/borrowers/{id}/reconciliation` | Candidate matches + summary |
 | POST | `/reconciliation/{matchId}` (`confirm`/`reject`) | Reconciliation actions |

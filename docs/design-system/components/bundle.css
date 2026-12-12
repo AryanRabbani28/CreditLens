@@ -330,7 +330,7 @@ button { font: inherit; color: inherit; }
 .cl-wf__note { font-size: 12px; line-height: 16px; color: var(--muted); font-weight: 400; }
 .cl-wf__track { position: relative; height: 18px; }
 .cl-wf__bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
-.cl-wf__bar.is-start { background: var(--chart-in); }
+.cl-wf__bar.is-start, .cl-wf__bar.is-plus { background: var(--chart-in); }
 .cl-wf__bar.is-minus { background: var(--chart-out); }
 .cl-wf__bar.is-subtotal { background: var(--chart-in); }
 .cl-wf__bar.is-cap { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); background-image: repeating-linear-gradient(135deg, var(--fill) 0 3px, transparent 3px 7px); }

@@ -41,9 +41,10 @@ export const reconSummary: Record<'pending' | 'confirmed' | 'rejected', ReconLin
 export const parseSummary = { pages: 4, rows: 62, warning: 'Running balance mismatch on page 3 row 12' };
 
 export const declarations = [
-  { id: 'd1', title: 'Household expenses', detail: 'BDT 3,500 / week' },
+  { id: 'd1', title: 'Household expenses', detail: 'BDT 5,250 / week' },
   { id: 'd2', title: 'Business expenses', detail: 'BDT 4,000 / week' },
   { id: 'd3', title: 'NGO loan', detail: 'BDT 1,500 weekly · 18 weeks left' },
+  { id: 'd4', title: 'Other household income', detail: 'BDT 2,000 / week · husband, day labour' },
 ];
 
 export const modelCard = {

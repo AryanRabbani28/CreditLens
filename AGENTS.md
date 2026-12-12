@@ -52,7 +52,7 @@ Commit messages: imperative, one line, what changed (`Add bKash PDF parser with 
 - Provenance is distinguishable without colour (icon + label).
 
 **Engine behaviour.**
-- Affordability: conservative income (P25) minus business expenses, household expenses, existing instalments and a safety buffer, then the lender policy cap. Never double-count obligations. When evidence is missing, return exactly **"Insufficient evidence to estimate repayment capacity."** plus what is missing.
+- Affordability: conservative household income (P25 of business income, plus declared other household income and regular remittances) minus business expenses, household expenses, existing instalments and a safety buffer, then the lender policy cap. Never double-count obligations. When evidence is missing, return exactly **"Insufficient evidence to estimate repayment capacity."** plus what is missing.
 - Forecast horizons: 1–4 weeks actionable, 5–12 weeks higher uncertainty, 13–52 weeks illustrative only. Always compare against a simple baseline (recent median, seasonal naive). No annual seasonality claims from under a year of data.
 - Schedule fitting preserves principal, service charge, total repayment and maturity, and stays within lender limits (max weekly shift, min instalment). If no feasible schedule exists, say so: "No schedule within lender limits avoids pressure weeks. Consider reviewing loan size or tenor."
 - Reconciliation never auto-merges. Every candidate duplicate waits for officer confirmation.

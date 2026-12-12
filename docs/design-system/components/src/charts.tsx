@@ -239,13 +239,14 @@ export interface AffordabilityWaterfallProps {
 /** From conservative income down to the recommended maximum instalment. Every value is a TracedFigure. */
 export function AffordabilityWaterfall({ steps, onOpen, activeKey, lang }: AffordabilityWaterfallProps) {
   const ctxLang = useLang(); const l = lang ?? ctxLang;
-  const max = steps[0].value;
-  let cum = 0;
+  let cum = 0, max = 0;
   const rows = steps.map((s) => {
     let from = 0, to = 0;
     if (s.kind === 'start') { from = 0; to = s.value; cum = s.value; }
+    else if (s.kind === 'plus') { from = cum; to = cum + s.value; cum = to; }
     else if (s.kind === 'minus') { from = cum + s.value; to = cum; cum += s.value; }
     else { from = 0; to = s.value; }
+    if (s.kind === 'start' || s.kind === 'plus') max = Math.max(max, cum);
     return { s, from, to };
   });
   const p = (v: number) => `${(v / max) * 100}%`;
@@ -254,14 +255,14 @@ export function AffordabilityWaterfall({ steps, onOpen, activeKey, lang }: Affor
       {rows.map(({ s, from, to }) => (
         <div key={s.key} role="listitem" className={cx('cl-wf__row', `is-${s.kind}`, activeKey === s.key && 'is-active')}>
           <div className="cl-wf__label">
-            <span className={cx(l === 'bn' && 'cl-bn')}>{s.kind === 'minus' ? '− ' : ''}{l === 'bn' ? s.labelBn : s.label}</span>
+            <span className={cx(l === 'bn' && 'cl-bn')}>{s.kind === 'minus' ? '− ' : s.kind === 'plus' ? '+ ' : ''}{l === 'bn' ? s.labelBn : s.label}</span>
             {s.note && <span className="cl-wf__note">{s.note}</span>}
           </div>
           <div className="cl-wf__track" aria-hidden>
             <span className={cx('cl-wf__bar', `is-${s.kind}`)} style={{ left: p(from), width: p(to - from) }} />
           </div>
           <div className="cl-wf__value">
-            <TracedFigure value={s.value} provenance={s.provenance} label={s.label} size={s.kind === 'result' ? 'lg' : 'md'} signed={s.kind === 'minus'} lang={l}
+            <TracedFigure value={s.value} provenance={s.provenance} label={s.label} size={s.kind === 'result' ? 'lg' : 'md'} signed={s.kind === 'minus' || s.kind === 'plus'} lang={l}
               active={activeKey === s.key} onOpen={() => onOpen?.(s)} />
           </div>
         </div>

@@ -47,16 +47,17 @@ const P50 = [14000, 13400, 14000, 13900, 13700, 13600, 13500, 13400, 13300, 1330
 const P75 = [15600, 15100, 15800, 15700, 15900, 16000, 16100, 16200, 16300, 16400, 16500, 16600];
 export const forecast: ForecastPoint[] = FW.map((weekStart, i) => ({ weekStart, horizon: i + 1, p25: P25[i], p50: P50[i], p75: P75[i], baseline: 13500 }));
 
-export type WaterfallKind = 'start' | 'minus' | 'subtotal' | 'cap' | 'result';
+export type WaterfallKind = 'start' | 'plus' | 'minus' | 'subtotal' | 'cap' | 'result';
 export interface WaterfallStep { key: string; label: string; labelBn: string; value: number; kind: WaterfallKind; provenance: Provenance; note?: string }
 export const affordability: WaterfallStep[] = [
-  { key: 'income', label: 'Conservative income (P25)', labelBn: 'সতর্ক আয় অনুমান (P25)', value: 12000, kind: 'start', provenance: 'forecast', note: 'Average P25, weeks 1–4' },
+  { key: 'income', label: 'Conservative business income (P25)', labelBn: 'ব্যবসার সতর্ক আয় অনুমান (P25)', value: 12000, kind: 'start', provenance: 'forecast', note: 'Average P25, weeks 1–4' },
+  { key: 'other_income', label: 'Other household income', labelBn: 'পরিবারের অন্যান্য আয়', value: 2000, kind: 'plus', provenance: 'declared', note: 'Husband, day labour' },
   { key: 'business', label: 'Business expenses', labelBn: 'ব্যবসার খরচ', value: -4000, kind: 'minus', provenance: 'declared' },
-  { key: 'household', label: 'Household expenses', labelBn: 'সংসারের খরচ', value: -3500, kind: 'minus', provenance: 'declared' },
+  { key: 'household', label: 'Household expenses', labelBn: 'সংসারের খরচ', value: -5250, kind: 'minus', provenance: 'declared' },
   { key: 'instalments', label: 'Existing instalments', labelBn: 'চলমান কিস্তি', value: -1500, kind: 'minus', provenance: 'observed' },
-  { key: 'buffer', label: 'Safety buffer', labelBn: 'নিরাপত্তা সঞ্চয়', value: -1500, kind: 'minus', provenance: 'inferred', note: 'Lender policy: 12.5% of income' },
+  { key: 'buffer', label: 'Safety buffer', labelBn: 'নিরাপত্তা সঞ্চয়', value: -1750, kind: 'minus', provenance: 'inferred', note: 'Lender policy: 12.5% of income' },
   { key: 'remaining', label: 'Remaining capacity', labelBn: 'অবশিষ্ট সামর্থ্য', value: 1500, kind: 'subtotal', provenance: 'forecast' },
-  { key: 'cap', label: 'Lender policy cap', labelBn: 'প্রতিষ্ঠানের সীমা', value: 1800, kind: 'cap', provenance: 'declared', note: '15% of conservative income' },
+  { key: 'cap', label: 'Lender policy cap', labelBn: 'প্রতিষ্ঠানের সীমা', value: 2100, kind: 'cap', provenance: 'declared', note: '15% of conservative income' },
   { key: 'recommended', label: 'Recommended maximum instalment', labelBn: 'সুপারিশকৃত সর্বোচ্চ কিস্তি', value: 1500, kind: 'result', provenance: 'forecast' },
 ];
 

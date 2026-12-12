@@ -16,7 +16,7 @@ import { declarations, parseSummary } from '@/lib/mock';
 const TYPES: Record<LedgerEntry['type'], string> = { income: 'Income', expense: 'Expense', credit_given: 'Credit given', repayment_received: 'Repayment received' };
 const toLatin = (s: string) => s.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 const CONSENT = [
-  { en: 'What is collected: your bKash statements, photos of your paper ledger, and the household and business costs you tell us.', bn: 'কী সংগ্রহ করা হবে: আপনার বিকাশ স্টেটমেন্ট, হালখাতার ছবি এবং আপনার বলা সংসার ও ব্যবসার খরচ।' },
+  { en: 'What is collected: your bKash statements, photos of your paper ledger, and the household income and the household and business costs you tell us.', bn: 'কী সংগ্রহ করা হবে: আপনার বিকাশ স্টেটমেন্ট, হালখাতার ছবি এবং আপনার বলা পরিবারের আয় এবং সংসার ও ব্যবসার খরচ।' },
   { en: 'Why: to estimate what weekly instalment you can repay.', bn: 'কেন: সাপ্তাহিক কিস্তি কত দিতে পারবেন তা অনুমান করতে।' },
   { en: 'Who sees it: the loan officer at this branch. You decide whether another lender sees a summary, through your Passport.', bn: 'কে দেখবে: এই শাখার ঋণ কর্মকর্তা। অন্য ঋণদাতা সারাংশ দেখবেন কিনা তা আপনি পাসপোর্টে ঠিক করবেন।' },
   { en: 'How to revoke: tell the officer or use the Passport screen at any time.', bn: 'কীভাবে প্রত্যাহার করবেন: যেকোনো সময় কর্মকর্তাকে জানান বা পাসপোর্ট পাতা ব্যবহার করুন।' },
