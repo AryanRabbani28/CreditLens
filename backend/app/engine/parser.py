@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 import pdfplumber
 from pdfminer.pdfdocument import PDFPasswordIncorrect
 from pdfplumber.utils.exceptions import PdfminerException
+from PIL import ImageDraw
 
 
 class ParseError(Exception):
@@ -56,7 +57,9 @@ def balance_flags(rows: list[dict]) -> set[int]:
 DATE_RE = re.compile(r"^\d\d-[A-Z][a-z]{2}-\d\d$")
 TIME_RE = re.compile(r"\d\d:\d\d:\d\d [AP]M")
 PAGE_RE = re.compile(r"Page \d+ of \d+")
+PHONE_RE = re.compile(r"(?:880)?01\d{9}")
 MAX_PAGES = 50
+DPI = 144
 
 
 def _paisa(text: str) -> int:
@@ -72,12 +75,12 @@ def _line_top(words: list[dict], pattern: re.Pattern, last: bool = False) -> flo
     return None
 
 
-def _columns(page) -> tuple[list[float], float]:
+def _columns(page) -> tuple[list[float], float, float]:
     rects = [r for r in page.rects if r.get("fill") and 10 <= r["height"] <= 20]
     for rect in rects:
         header = sorted((r for r in rects if abs(r["top"] - rect["top"]) < 1), key=lambda r: r["x0"])
         if len(header) == 7:
-            return [r["x0"] for r in header] + [header[-1]["x1"]], header[0]["bottom"]
+            return [r["x0"] for r in header] + [header[-1]["x1"]], header[0]["bottom"], header[0]["top"]
     raise ParseError("unrecognised_layout", "Table header not found on a page.", {"page": page.page_number})
 
 
@@ -85,14 +88,20 @@ def _col(bounds: list[float], x0: float) -> int:
     return max(1, min(bisect_right(bounds, x0 + 1), 7)) - 1  # +1: 1 pt tolerance on the left edge
 
 
-def _group_rows(words: list[dict], bounds: list[float], page: int) -> list[list[dict]]:
-    """Split body words into rows, one per date anchor, reading lines top to bottom."""
+def _line_keys(words: list[dict]) -> dict[int, float]:
+    """id(word) -> top of its line; a new line starts when a word is over 1 pt below the line's first top."""
     key: dict[int, float] = {}
     line_top = None
     for w in sorted(words, key=lambda w: w["top"]):
         if line_top is None or w["top"] - line_top > 1:
             line_top = w["top"]
         key[id(w)] = line_top
+    return key
+
+
+def _group_rows(words: list[dict], bounds: list[float], page: int) -> list[list[dict]]:
+    """Split body words into rows, one per date anchor, reading lines top to bottom."""
+    key = _line_keys(words)
     groups: list[list[dict]] = []
     for w in sorted(words, key=lambda w: (key[id(w)], w["x0"])):
         if _col(bounds, w["x0"]) == 0 and DATE_RE.match(w["text"]):
@@ -103,18 +112,51 @@ def _group_rows(words: list[dict], bounds: list[float], page: int) -> list[list[
     return groups
 
 
-def _page_rows(page) -> list[dict]:
-    bounds, header_bottom = _columns(page)
+def _name_words(words: list[dict], footer_top: float | None) -> list[str]:
+    """Footer reads '<label> - <NAME> Page N of M'; the name is what sits between the first '-' and 'Page'."""
+    if footer_top is None:
+        return []
+    line = sorted((w for w in words if 0 <= w["top"] - footer_top < 1), key=lambda w: w["x0"])
+    texts = [w["text"] for w in line]
+    if "-" not in texts or "Page" not in texts:
+        return []
+    return texts[texts.index("-") + 1 : texts.index("Page")]
+
+
+def _pii_boxes(words: list[dict], name: list[str], body: tuple[float, float], notes: list[dict]) -> list[list[float]]:
+    """Boxes (PDF points, 1 pt padding) for phone/account numbers, the account holder's name and row notes."""
+    hits = [w for w in words if PHONE_RE.search(w["text"])] + notes
+    outside = [w for w in words if not body[0] <= w["top"] < body[1]]
+    key = _line_keys(outside)
+    outside.sort(key=lambda w: (key[id(w)], w["x0"]))
+    for i in range(len(outside) - len(name) + 1 if name else 0):  # the whole name in a row outside the table: page-1 header and every footer
+        if [w["text"] for w in outside[i : i + len(name)]] == name:
+            hits += outside[i : i + len(name)]
+    seen = {id(w): w for w in hits}.values()
+    return [[round(w["x0"] - 1, 2), round(w["top"] - 1, 2), round(w["x1"] + 1, 2), round(w["bottom"] + 1, 2)] for w in seen]
+
+
+def _note_words(details: list[dict]) -> list[dict]:
+    """Details words after the TRX ID value (all of them if there is no ID), except the '/' separators."""
+    texts = [w["text"] for w in details]
+    start = texts.index("ID:") + 2 if "ID:" in texts else 0  # no label: fail closed, mask every word
+    return [w for w in details[start:] if w["text"] != "/"]
+
+
+def _page_rows(page) -> tuple[list[dict], list[list[float]], bool]:
+    bounds, header_bottom, header_top = _columns(page)
     words = page.extract_words()
     end = _line_top(words, re.compile(r"^End of Statement$"))
-    body_end = min(t for t in (end, _line_top(words, PAGE_RE, last=True), page.height) if t is not None)
+    footer_top = _line_top(words, PAGE_RE, last=True)
+    body_end = min(t for t in (end, footer_top, page.height) if t is not None)
     groups = _group_rows([w for w in words if header_bottom <= w["top"] < body_end], bounds, page.page_number)
 
-    rows = []
+    rows, notes = [], []
     for r, group in enumerate(groups):
         cols: list[list[str]] = [[] for _ in range(7)]
         for w in group:
             cols[_col(bounds, w["x0"])].append(w["text"])
+        notes += _note_words([w for w in group if _col(bounds, w["x0"]) == 2])
         d, type_, details, out, in_, fee, bal = (" ".join(c) for c in cols)
         where = {"page": page.page_number, "row_index": r}
         try:
@@ -143,7 +185,26 @@ def _page_rows(page) -> list[dict]:
         except (ValueError, InvalidOperation, AttributeError):
             raise ParseError("unreadable_row", "A statement row could not be read.", where) from None
         rows.append(row)
-    return rows
+    name = _name_words(words, footer_top)
+    boxes = _pii_boxes(words, name, (header_bottom, body_end), notes)
+    if not name and page.page_number == 1:  # fail closed: box the left half of everything above the table
+        mid = (bounds[0] + bounds[-1]) / 2
+        head = [w for w in words if w["top"] < header_top and w["x0"] < mid]
+        boxes += _pii_boxes(head, [], (0.0, 0.0), head)
+    return rows, boxes, not name
+
+
+def _page_images(page, boxes: list[list[float]]) -> dict:
+    """PNG of the page and a copy with every PII box blacked out, so privacy mode never serves real text."""
+    img = page.to_image(resolution=DPI).original.convert("RGB")
+    plain = io.BytesIO()
+    img.save(plain, "PNG")
+    draw, k = ImageDraw.Draw(img), DPI / 72
+    for x0, top, x1, bottom in boxes:
+        draw.rectangle([x0 * k, top * k, x1 * k, bottom * k], fill=(0, 0, 0))
+    masked = io.BytesIO()
+    img.save(masked, "PNG")
+    return {"png_raw": plain.getvalue(), "png_masked": masked.getvalue()}
 
 
 def _overview(text: str) -> tuple[tuple[date, date] | None, dict | None]:
@@ -155,7 +216,12 @@ def _overview(text: str) -> tuple[tuple[date, date] | None, dict | None]:
     return period, totals
 
 
-def parse_pdf(data: bytes, password: str | None = None) -> dict:
+def parse_pdf(data: bytes, password: str | None = None, render: bool = True) -> dict:
+    """Parse a bKash statement PDF. The password is used once to open it.
+
+    Privacy mode must only ever serve `png_masked`; `png_raw` is for the officer's normal view.
+    render=False skips page images (pages then carry `pii_boxes` only).
+    """
     try:
         pdf = pdfplumber.open(io.BytesIO(data), password=password or None)
     except Exception as e:  # noqa: BLE001 - pdfminer raises many types; all map to a safe ParseError
@@ -174,14 +240,22 @@ def parse_pdf(data: bytes, password: str | None = None) -> dict:
             raise
         except Exception:  # noqa: BLE001 - never echo statement text
             raise ParseError("unreadable_pdf", "The file could not be read as a PDF.") from None
-        rows = []
+        rows, name_missing = [], False
         for p in pdf.pages:
             try:
-                rows += _page_rows(p)
+                page_rows, boxes, missing = _page_rows(p)
             except ParseError:
                 raise
             except Exception:  # noqa: BLE001 - never echo statement text
                 raise ParseError("unrecognised_layout", "The statement layout was not recognised.", {"page": p.page_number}) from None
+            rows += page_rows
+            name_missing |= missing and p.page_number == 1
+            pages[p.page_number - 1] |= {"pii_boxes": boxes}
+            if render:
+                try:
+                    pages[p.page_number - 1] |= _page_images(p, boxes)
+                except Exception:  # noqa: BLE001 - never echo statement text
+                    raise ParseError("render_failed", "A statement page could not be rendered.", {"page": p.page_number}) from None
     finally:
         pdf.close()
     if not rows:
@@ -194,4 +268,6 @@ def parse_pdf(data: bytes, password: str | None = None) -> dict:
         "out_paisa": sum(r["amount_paisa"] - r["fee_paisa"] for r in rows if r["direction"] == "out"),
     }
     warnings = ["totals_mismatch"] if totals and totals != got else []
+    if name_missing:
+        warnings.append("pii_name_not_found")
     return {"period": period, "totals": totals, "pages": pages, "rows": rows, "warnings": warnings}

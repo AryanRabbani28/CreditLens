@@ -1,12 +1,16 @@
 import csv
+import functools
 import io
 import os
+import re
 from dataclasses import asdict, replace
 from datetime import date, datetime
 from itertools import pairwise
 from pathlib import Path
 
+import pdfplumber
 import pytest
+from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
 from app.engine import parser
@@ -19,7 +23,7 @@ from app.engine.parser import (
     balance_flags,
     parse_pdf,
 )
-from app.engine.statement_pdf import render_statement, statement_rows
+from app.engine.statement_pdf import NOTES, render_statement, statement_rows
 from app.engine.synth import demo_profiles, plan_weeks, to_transactions
 
 
@@ -105,6 +109,7 @@ MORIOM = ("synthetic_statement_moriom_16w", "01000000002")
 BREAK = ("synthetic_statement_balance_break", None)
 
 
+@functools.cache  # rendering pages is slow; tests only read the result
 def parsed(fixture):
     name, password = fixture
     return parse_pdf((FIXTURES / f"{name}.pdf").read_bytes(), password)
@@ -209,6 +214,13 @@ def test_real_statement_smoke():
     assert result["rows"]
     assert all(r["flags"] == [] for r in result["rows"])
     assert result["warnings"] == []
+    phone = re.compile(r"(?:880)?01\d{9}")
+    with pdfplumber.open(io.BytesIO(data), password=os.environ["CREDITLENS_REAL_STATEMENT_PASSWORD"]) as pdf:
+        for page, p in zip(result["pages"], pdf.pages):
+            assert page["pii_boxes"]
+            for w in p.extract_words():
+                if phone.search(w["text"]):
+                    assert any(b[0] <= w["x0"] and b[1] <= w["top"] and w["x1"] <= b[2] and w["bottom"] <= b[3] for b in page["pii_boxes"])
 
 
 def test_line_top_uses_highest_word_in_footer_line():
@@ -279,7 +291,7 @@ def test_totals_mismatch_warning(monkeypatch):
     period, totals = parser._overview(_text_of(RINA))
     off = {"in_paisa": totals["in_paisa"] + 100, "out_paisa": totals["out_paisa"]}
     monkeypatch.setattr(parser, "_overview", lambda text: (period, off))
-    assert "totals_mismatch" in parsed(RINA)["warnings"]
+    assert "totals_mismatch" in parse_pdf((FIXTURES / f"{RINA[0]}.pdf").read_bytes(), RINA[1])["warnings"]
 
 
 def _text_of(fixture):
@@ -322,3 +334,155 @@ def test_page_marker_inside_a_row_does_not_cut_the_page():
     got = parse_pdf(pdf)["rows"]
     assert len(got) == len(rows)
     assert got[i]["description"].endswith("Page 1 of 2")
+
+
+PHONE_RE = re.compile(r"(?:880)?01\d{9}")
+
+
+def _pdf_words(fixture):
+    with pdfplumber.open(FIXTURES / f"{fixture[0]}.pdf", password=fixture[1]) as pdf:
+        return [p.extract_words() for p in pdf.pages]
+
+
+def _inside(w, box):
+    return box[0] <= w["x0"] and box[1] <= w["top"] and w["x1"] <= box[2] and w["bottom"] <= box[3]
+
+
+def _hits(w, box):
+    return w["x0"] < box[2] and box[0] < w["x1"] and w["top"] < box[3] and box[1] < w["bottom"]
+
+
+def _boxed(w, page):
+    return any(_inside(w, b) for b in page["pii_boxes"])
+
+
+@pytest.mark.parametrize("fixture", [RINA, MORIOM, BREAK])
+def test_page_images_are_png_at_144_dpi(fixture):
+    for page in parsed(fixture)["pages"]:
+        want = (round(page["width_pt"] * 2), round(page["height_pt"] * 2))
+        for key in ("png_raw", "png_masked"):
+            assert page[key].startswith(b"\x89PNG")
+            size = Image.open(io.BytesIO(page[key])).size
+            assert abs(size[0] - want[0]) <= 1 and abs(size[1] - want[1]) <= 1
+
+
+@pytest.mark.parametrize("fixture", [RINA, MORIOM])
+def test_every_phone_number_is_boxed(fixture):
+    seen = 0
+    for page, words in zip(parsed(fixture)["pages"], _pdf_words(fixture)):
+        for w in words:
+            if PHONE_RE.search(w["text"]):
+                seen += 1
+                assert _boxed(w, page)
+    assert seen
+
+
+@pytest.mark.parametrize("fixture", [RINA, MORIOM])
+def test_name_is_boxed_in_header_and_every_footer_but_not_the_banner(fixture):
+    name = {"RINA", "SYNTHETIC"} if fixture is RINA else {"MORIOM", "SYNTHETIC"}
+    for page, words in zip(parsed(fixture)["pages"], _pdf_words(fixture)):
+        for w in words:
+            line = " ".join(x["text"] for x in words if abs(x["top"] - w["top"]) < 1)
+            if "TEST DATA" in line:
+                assert not _boxed(w, page)
+            elif w["text"] in name and ("Page" in line or page["page"] == 1 and w["top"] < 232):
+                assert _boxed(w, page), (page["page"], w["text"])
+        footers = [w for w in words if w["text"] in name and w["top"] > page["height_pt"] - 40]
+        assert {w["text"] for w in footers} == name
+
+
+def test_free_text_notes_are_boxed():
+    seen = 0
+    note_words = {t for n in NOTES for t in n.split()}
+    for page, words in zip(parsed(MORIOM)["pages"], _pdf_words(MORIOM)):
+        for r in (r for r in parsed(MORIOM)["rows"] if r["page"] == page["page"]):
+            for w in words:
+                in_row = r["bbox_top"] <= w["top"] and w["bottom"] <= r["bbox_bottom"]
+                if in_row and 190 <= w["x0"] < 335 and w["text"] in note_words:
+                    seen += 1
+                    assert _boxed(w, page)
+    assert seen
+
+
+@pytest.mark.parametrize("fixture", [RINA, MORIOM])
+def test_boxes_never_cover_dates_amounts_or_balances(fixture):
+    result = parsed(fixture)
+    for page, words in zip(result["pages"], _pdf_words(fixture)):
+        for r in (r for r in result["rows"] if r["page"] == page["page"]):
+            for w in words:
+                in_row = r["bbox_top"] <= w["top"] and w["bottom"] <= r["bbox_bottom"]
+                if in_row and not 190 <= w["x0"] < 335:
+                    assert not any(_hits(w, b) for b in page["pii_boxes"]), w["text"]
+
+
+def test_masked_png_is_black_under_a_box_and_the_original_is_not():
+    page = parsed(RINA)["pages"][0]
+    x0, top, x1, bottom = (round(v * 2) for v in page["pii_boxes"][0])
+    area = (x0 + 1, top + 1, x1 - 1, bottom - 1)
+    masked = Image.open(io.BytesIO(page["png_masked"])).convert("RGB").crop(area)
+    original = Image.open(io.BytesIO(page["png_raw"])).convert("RGB").crop(area)
+    assert masked.getextrema() == ((0, 0),) * 3
+    assert original.getextrema() != ((0, 0),) * 3
+
+
+def test_pii_boxes_cover_880_form_and_trailing_punctuation():
+    def w(text, x0):
+        return {"text": text, "x0": x0, "top": 100.0, "x1": x0 + 50, "bottom": 110.0}
+
+    words = [w("8801012345678", 0), w("01012345678/", 60), w("1,000.00", 120)]
+    boxes = parser._pii_boxes(words, [], (0.0, 1000.0), [])
+    assert boxes == [[-1.0, 99.0, 51.0, 111.0], [59.0, 99.0, 111.0, 111.0]]
+
+
+def _rina_bytes():
+    return (FIXTURES / f"{RINA[0]}.pdf").read_bytes()
+
+
+def test_name_not_found_masks_left_header_of_page_one_and_warns(monkeypatch):
+    monkeypatch.setattr(parser, "_name_words", lambda words, footer_top: [])
+    result = parse_pdf(_rina_bytes(), RINA[1])
+    assert result["warnings"].count("pii_name_not_found") == 1
+    page = result["pages"][0]
+    head = [w for w in _pdf_words(RINA)[0] if w["text"] in ("RINA", "SYNTHETIC") and w["top"] < 200]
+    assert {w["text"] for w in head} == {"RINA", "SYNTHETIC"}
+    for w in head:
+        assert _boxed(w, page)
+
+
+def test_normal_parse_has_no_name_warning():
+    assert "pii_name_not_found" not in parsed(RINA)["warnings"]
+
+
+def test_name_split_across_a_rounding_boundary_is_still_boxed():
+    def w(text, top, x0):
+        return {"text": text, "top": top, "x0": x0, "x1": x0 + 30, "bottom": top + 10}
+
+    words = [w("ALPHA", 124.49, 30), w("BETA", 124.51, 70), w("User", 124.2, 370)]
+    boxes = parser._pii_boxes(words, ["ALPHA", "BETA"], (232.0, 800.0), [])
+    assert [29.0, 123.49, 61.0, 135.49] in boxes
+    assert [69.0, 123.51, 101.0, 135.51] in boxes
+
+
+def test_notes_without_an_id_label_are_all_masked_except_slashes():
+    details = [{"text": t} for t in ("to", "Rahim", "/", "rent")]
+    assert [w["text"] for w in parser._note_words(details)] == ["to", "Rahim", "rent"]
+
+
+def test_render_false_gives_boxes_and_rows_but_no_images():
+    fast = parse_pdf(_rina_bytes(), RINA[1], render=False)
+    full = parsed(RINA)
+    assert fast["rows"] == full["rows"]
+    for a, b in zip(fast["pages"], full["pages"]):
+        assert a["pii_boxes"] == b["pii_boxes"]
+        assert "png_raw" not in a and "png_masked" not in a
+
+
+def test_render_failure_is_its_own_error_and_never_echoes_text(monkeypatch):
+    def boom(page, boxes):
+        raise RuntimeError("secret text")
+
+    monkeypatch.setattr(parser, "_page_images", boom)
+    with pytest.raises(ParseError) as e:
+        parse_pdf(_rina_bytes(), RINA[1])
+    assert (e.value.code, e.value.details) == ("render_failed", {"page": 1})
+    assert "secret text" not in str(e.value)
