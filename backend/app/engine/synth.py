@@ -5,6 +5,21 @@ import random
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app.engine.calendar import (
+    ADHA,
+    FITR,
+    FLOOD,
+    JANUARY,
+    MONSOON,
+    PUJA,
+    WINTER,
+    in_months,
+    in_ramadan,
+    is_week_of,
+    monday,
+    weeks_before,
+)
+
 _DESCRIPTIONS = {
     "business_income": "Payment received",
     "business_expense": "Send Money to supplier",
@@ -127,13 +142,6 @@ def demo_profiles() -> list[Profile]:
 ORIGIN = date(2025, 12, 1)  # a Monday; every simulation starts here
 CALENDAR_END = date(2027, 3, 29)  # Monday; simulations may not run past the calendar we have dates for
 
-# Festival dates. 2027 Ramadan and Eid al-Fitr are astronomical forecasts.
-_FITR = (date(2026, 3, 21), date(2027, 3, 10))
-_ADHA = (date(2026, 5, 27),)
-_PUJA = (date(2026, 10, 20),)
-_RAMADAN = ((date(2026, 2, 19), date(2026, 3, 20)), (date(2027, 2, 8), date(2027, 3, 9)))
-_WINTER, _JANUARY, _MONSOON, _FLOOD = (12, 1, 2), (1,), (6, 7, 8, 9), (7, 8)
-
 ARCHETYPES = {  # (weekly sales sigma, flood exposed); all values are guesses (G) to confirm with officers
     "grocery": (0.12, False),
     "tea_stall": (0.15, False),
@@ -146,60 +154,38 @@ ARCHETYPES = {  # (weekly sales sigma, flood exposed); all values are guesses (G
 }
 
 
-def _monday(d: date) -> date:
-    return d - timedelta(days=d.weekday())
-
-
-def _is(ws: date, dates) -> bool:
-    return any(_monday(d) == ws for d in dates)
-
-
-def _before(ws: date, dates, n: int) -> bool:
-    """True if ws is one of the n weeks immediately before the week of any date."""
-    return any(0 < (_monday(d) - ws).days // 7 <= n for d in dates)
-
-
-def _in_months(ws: date, months) -> bool:
-    return sum((ws + timedelta(i)).month in months for i in range(7)) >= 4
-
-
-def _in_ramadan(ws: date) -> bool:
-    inside = any(sum(a <= ws + timedelta(i) <= b for i in range(7)) >= 4 for a, b in _RAMADAN)
-    return inside and not _is(ws, _FITR)  # Eid overrides Ramadan
-
-
 def sales_season(archetype: str, week_start: date) -> float:
-    ws = _monday(week_start)
-    ram, winter, flood = _in_ramadan(ws), _in_months(ws, _WINTER), _in_months(ws, _FLOOD)
-    fitr, adha = _is(ws, _FITR), _is(ws, _ADHA)
+    ws = monday(week_start)
+    ram, winter, flood = in_ramadan(ws), in_months(ws, WINTER), in_months(ws, FLOOD)
+    fitr, adha = is_week_of(ws, FITR), is_week_of(ws, ADHA)
     boishakh = (date(ws.year, 4, 14),)
     rules = {
         "tea_stall": [(ram or fitr or adha, 0.5), (winter, 1.15)],
         "vegetable": [(flood, 0.7), (winter, 1.2)],
         "tailor": [
-            (_before(ws, _FITR, 3), 2.0), (_before(ws, _ADHA, 2), 1.3),
-            (_before(ws, _PUJA, 2), 1.3), (fitr or adha, 0.3),
+            (weeks_before(ws, FITR, 3), 2.0), (weeks_before(ws, ADHA, 2), 1.3),
+            (weeks_before(ws, PUJA, 2), 1.3), (fitr or adha, 0.3),
         ],
         "poultry": [(ram, 1.2), (adha, 0.6)],
-        "parlour": [(_before(ws, _FITR + _ADHA, 1), 2.0), (winter, 1.25), (ram, 0.7)],
+        "parlour": [(weeks_before(ws, FITR + ADHA, 1), 2.0), (winter, 1.25), (ram, 0.7)],
         "fish": [(flood, 0.6), (adha, 0.6)],
         # baki settled before halkhata day; stand-in until the ledger slice models repayments
-        "grocery": [(ram, 1.3), (fitr or adha, 0.7), (_before(ws, boishakh, 2), 1.3)],
+        "grocery": [(ram, 1.3), (fitr or adha, 0.7), (weeks_before(ws, boishakh, 2), 1.3)],
         "handicraft": [
-            (_before(ws, boishakh, 2) or _before(ws, _FITR + _ADHA, 2), 1.5),
-            (_in_months(ws, _MONSOON), 0.8),
+            (weeks_before(ws, boishakh, 2) or weeks_before(ws, FITR + ADHA, 2), 1.5),
+            (in_months(ws, MONSOON), 0.8),
         ],
     }[archetype]  # fmt: skip
     return math.prod(factor for applies, factor in rules if applies)
 
 
 def household_season(week_start: date) -> float:
-    ws = _monday(week_start)
+    ws = monday(week_start)
     return max(
         1.0,
-        1.8 if _is(ws, _FITR) or _before(ws, _FITR, 1) else 1.0,
-        1.5 if _is(ws, _ADHA) else 1.0,
-        1.15 if _in_ramadan(ws) else 1.0,
+        1.8 if is_week_of(ws, FITR) or weeks_before(ws, FITR, 1) else 1.0,
+        1.5 if is_week_of(ws, ADHA) else 1.0,
+        1.15 if in_ramadan(ws) else 1.0,
     )
 
 
@@ -253,7 +239,7 @@ def weekly_truth(p: SimProfile, end: date, seed: int) -> list[WeekTruth]:
         x = _PHI * x + sigma * math.sqrt(1 - _PHI**2) * rng.gauss(0, 1)
         shocks = [s for s in shocks if s[1] * 0.5 ** ((t - s[0]) / s[2]) >= 0.01]
         medical = 0.0
-        if rng.random() < 0.025 * (2 if flood_exposed and _in_months(ws, _FLOOD) else 1):
+        if rng.random() < 0.025 * (2 if flood_exposed and in_months(ws, FLOOD) else 1):
             shocks.append((t, rng.uniform(0.4, 0.8), rng.uniform(1, 3)))
             if rng.random() < 0.5:  # illness
                 medical = rng.uniform(2000, 10000)
@@ -262,7 +248,7 @@ def weekly_truth(p: SimProfile, end: date, seed: int) -> list[WeekTruth]:
         sales = round(p.base_weekly_sales_taka * season * shock * math.exp(x - sigma**2 / 2))
         other = round(p.other_income_weekly_taka * rng.uniform(0.9, 1.1))
         household = p.household_weekly_taka * household_season(ws) * rng.uniform(0.95, 1.05) + medical
-        if p.school_children and _in_months(ws, _JANUARY) and not _in_months(ws - timedelta(days=7), _JANUARY):
+        if p.school_children and in_months(ws, JANUARY) and not in_months(ws - timedelta(days=7), JANUARY):
             household += rng.uniform(3000, 6000)  # school admission, first January week
         out.append(
             WeekTruth(
