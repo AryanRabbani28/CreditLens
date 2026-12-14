@@ -296,10 +296,10 @@ def test_sample_profiles_is_deterministic_per_seed():
 
 
 def test_sample_profiles_and_weekly_truth_are_fast():
-    start = time.perf_counter()
+    start = time.process_time()
     for p in sample_profiles(200, 0):
         weekly_truth(p, CAST_END, 0)
-    assert time.perf_counter() - start < 5
+    assert time.process_time() - start < 5
 
 
 def test_sample_profiles_archetype_shares_match_weights():
