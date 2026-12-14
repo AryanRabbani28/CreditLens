@@ -310,3 +310,39 @@ def cast() -> list[SimProfile]:
         ("rokeya", "handicraft", 4500, 0.40, 4000, 2500, 0, False),
     ]
     return [SimProfile(*s) for s in spec]
+
+
+DEV_SEEDS = range(200)  # tests, tuning, development
+EVAL_SEEDS = range(10000, 10200)  # pre-registered; run once at feature freeze for the model card
+
+_WEIGHTS = {
+    "grocery": 0.20, "tea_stall": 0.15, "tailor": 0.15, "vegetable": 0.10,
+    "fish": 0.10, "poultry": 0.10, "parlour": 0.10, "handicraft": 0.10,
+}  # fmt: skip
+
+
+def sample_profiles(n: int, seed: int) -> list[SimProfile]:
+    rng = random.Random(f"population:{seed}")
+    defaults = {m.archetype: m for m in cast()}
+    archetypes = rng.choices(list(_WEIGHTS), weights=list(_WEIGHTS.values()), k=n)
+    out = []
+    # ponytail: independent uniform jitter per parameter; correlate sales and household size if officers' answers show it matters.
+    for i, archetype in enumerate(archetypes):
+        d = defaults[archetype]
+
+        def jitter(value):
+            return round(value * rng.uniform(0.7, 1.3) / 50) * 50
+
+        out.append(
+            SimProfile(
+                borrower_id=f"s{seed}-{i:04d}",
+                archetype=archetype,
+                base_weekly_sales_taka=jitter(d.base_weekly_sales_taka),
+                cost_ratio=round(min(d.cost_ratio * rng.uniform(0.7, 1.3), 0.95), 2),
+                household_weekly_taka=jitter(d.household_weekly_taka),
+                other_income_weekly_taka=jitter(d.other_income_weekly_taka),
+                instalment_taka=0 if rng.random() < 0.3 else round(rng.uniform(1000, 2000) / 50) * 50,
+                school_children=rng.random() < 0.5,
+            )
+        )
+    return out

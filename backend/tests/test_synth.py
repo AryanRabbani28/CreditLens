@@ -1,6 +1,10 @@
 import math
+import re
+import time
+from collections import Counter
 from datetime import date, timedelta
 from itertools import pairwise
+from pathlib import Path
 from statistics import correlation, mean, median, quantiles
 
 import pytest
@@ -11,6 +15,8 @@ from app.engine.synth import (
     CALENDAR_END,
     CAST_END,
     CAST_SEEDS,
+    DEV_SEEDS,
+    EVAL_SEEDS,
     ORIGIN,
     SimProfile,
     cast,
@@ -19,6 +25,7 @@ from app.engine.synth import (
     plan_weeks,
     principal_for_instalment,
     sales_season,
+    sample_profiles,
     to_transactions,
     total_repayment_ratio,
     weekly_truth,
@@ -273,3 +280,53 @@ def test_surplus_is_sales_minus_costs_plus_other_income_minus_spending():
             w.sales_paisa - w.business_cost_paisa + w.other_income_paisa
             - w.household_paisa - w.instalment_paisa
         )  # fmt: skip
+
+
+# --- S5: population sampler and seed ranges ---
+
+WEIGHTS = {
+    "grocery": 0.20, "tea_stall": 0.15, "tailor": 0.15, "vegetable": 0.10,
+    "fish": 0.10, "poultry": 0.10, "parlour": 0.10, "handicraft": 0.10,
+}  # fmt: skip
+
+
+def test_sample_profiles_is_deterministic_per_seed():
+    assert sample_profiles(50, 3) == sample_profiles(50, 3)
+    assert sample_profiles(50, 3) != sample_profiles(50, 4)
+
+
+def test_sample_profiles_and_weekly_truth_are_fast():
+    start = time.perf_counter()
+    for p in sample_profiles(200, 0):
+        weekly_truth(p, CAST_END, 0)
+    assert time.perf_counter() - start < 5
+
+
+def test_sample_profiles_archetype_shares_match_weights():
+    profiles = sample_profiles(2000, 1)
+    counts = Counter(p.archetype for p in profiles)
+    assert set(counts) == set(WEIGHTS)
+    for name, weight in WEIGHTS.items():
+        assert abs(counts[name] / len(profiles) - weight) <= 0.05
+
+
+def test_sample_profiles_parameters_stay_within_bounds():
+    defaults = {m.archetype: m for m in cast()}
+    profiles = sample_profiles(500, 2)
+    assert len({p.borrower_id for p in profiles}) == len(profiles)
+    for p in profiles:
+        d = defaults[p.archetype]
+        for field in ("base_weekly_sales_taka", "household_weekly_taka", "other_income_weekly_taka"):
+            assert 0.7 * getattr(d, field) - 50 <= getattr(p, field) <= 1.3 * getattr(d, field) + 50
+        assert p.cost_ratio <= 0.95
+        assert p.instalment_taka == 0 or 1000 <= p.instalment_taka <= 2000
+
+
+def test_dev_and_eval_seed_ranges_are_disjoint():
+    assert not set(DEV_SEEDS) & set(EVAL_SEEDS)
+    assert set(CAST_SEEDS.values()) <= set(DEV_SEEDS)
+
+
+def test_eval_seeds_stay_unused_in_tests():
+    for path in Path(__file__).parent.rglob("*.py"):
+        assert not re.search(r"\b10[01]\d\d\b", path.read_text(encoding="utf-8")), path
