@@ -1,10 +1,28 @@
+import math
 from datetime import date, timedelta
-from statistics import median
+from itertools import pairwise
+from statistics import correlation, mean, median, quantiles
 
 import pytest
 
 from app.engine.categories import CATEGORIES
-from app.engine.synth import demo_profiles, plan_weeks, to_transactions
+from app.engine.synth import (
+    ARCHETYPES,
+    CALENDAR_END,
+    CAST_END,
+    CAST_SEEDS,
+    ORIGIN,
+    SimProfile,
+    cast,
+    demo_profiles,
+    household_season,
+    plan_weeks,
+    principal_for_instalment,
+    sales_season,
+    to_transactions,
+    total_repayment_ratio,
+    weekly_truth,
+)
 
 START = date(2026, 1, 5)  # a Monday
 WEEKS = 16
@@ -125,3 +143,133 @@ def test_demo_profiles_cover_eight_borrowers():
 def test_non_monday_start_raises():
     with pytest.raises(ValueError):
         plan_weeks(demo_profiles()[0], date(2026, 1, 6), 4, 0)
+
+
+# --- S4: weekly truth, calendar and cast ---
+
+
+def _sim(archetype="vegetable", **kw):
+    base = {
+        "borrower_id": "t", "archetype": archetype, "base_weekly_sales_taka": 10_000, "cost_ratio": 0.5,
+        "household_weekly_taka": 4_000, "other_income_weekly_taka": 1_000, "instalment_taka": 1_000,
+        "school_children": False,
+    }  # fmt: skip
+    return SimProfile(**{**base, **kw})
+
+
+def _monday(d):
+    return d - timedelta(days=d.weekday())
+
+
+def _in_ramadan_2026(ws):
+    start, end = date(2026, 2, 19), date(2026, 3, 20)
+    return sum(start <= ws + timedelta(i) <= end for i in range(7)) >= 4
+
+
+def test_weekly_truth_is_deterministic_per_seed():
+    p = _sim()
+    assert weekly_truth(p, CAST_END, 5) == weekly_truth(p, CAST_END, 5)
+    assert weekly_truth(p, CAST_END, 5) != weekly_truth(p, CAST_END, 6)
+
+
+def test_weekly_truth_prefix_is_stable():
+    p = _sim(school_children=True)
+    short = weekly_truth(p, date(2026, 6, 1), 7)
+    assert short == weekly_truth(p, CAST_END, 7)[: len(short)]
+
+
+def test_weekly_truth_weeks_are_consecutive_mondays_within_end():
+    weeks = weekly_truth(_sim(), CAST_END, 0)
+    assert weeks[0].week_start == ORIGIN
+    assert all(b.week_start - a.week_start == timedelta(days=7) for a, b in pairwise(weeks))
+    assert weeks[-1].week_start + timedelta(days=7) <= CAST_END
+    assert weeks[-1].week_start + timedelta(days=14) > CAST_END
+
+
+def test_weekly_truth_rejects_bad_ranges_and_archetypes():
+    with pytest.raises(ValueError):
+        weekly_truth(_sim(), CALENDAR_END + timedelta(days=1), 0)
+    with pytest.raises(ValueError):
+        weekly_truth(_sim(), ORIGIN + timedelta(days=7), 0)
+    with pytest.raises(ValueError):
+        weekly_truth(_sim("ice_cream"), CAST_END, 0)
+
+
+def test_calendar_multipliers():
+    assert sales_season("tea_stall", date(2026, 3, 2)) == 0.5  # mid-Ramadan, not winter
+    assert sales_season("tea_stall", _monday(date(2026, 3, 21))) == 0.5  # Eid overrides Ramadan
+    assert sales_season("tailor", date(2026, 2, 23)) == 2.0  # 3 weeks before Eid al-Fitr
+    assert household_season(_monday(date(2026, 3, 21))) == 1.8
+    assert household_season(date(2026, 4, 27)) == 1.0
+    assert sales_season("grocery", date(2026, 4, 27)) == 1.0
+
+
+def test_tea_stall_ramadan_weeks_are_below_median():
+    for seed in range(20):
+        weeks = weekly_truth(_sim("tea_stall"), CAST_END, seed)
+        med = median(w.sales_paisa for w in weeks)
+        ramadan = [w for w in weeks if _in_ramadan_2026(w.week_start)]
+        assert ramadan and all(w.sales_paisa < med for w in ramadan)
+
+
+def test_household_spending_peaks_in_eid_week():
+    eid = _monday(date(2026, 3, 21))
+    for seed in range(20):
+        weeks = weekly_truth(_sim(), CAST_END, seed)
+        med = median(w.household_paisa for w in weeks)
+        assert next(w for w in weeks if w.week_start == eid).household_paisa >= 1.4 * med
+
+
+def _noise(w, p):
+    return w.sales_paisa / 100 / (p.base_weekly_sales_taka * w.season * w.shock)
+
+
+def test_sales_noise_is_autocorrelated_around_one():
+    p = _sim("vegetable")
+    runs = [[_noise(w, p) for w in weekly_truth(p, CAST_END, s)] for s in range(200)]
+    lag1 = mean(correlation([math.log(x) for x in r[:-1]], [math.log(x) for x in r[1:]]) for r in runs)
+    assert 0.3 <= lag1 <= 0.7
+    assert abs(mean(x for r in runs for x in r) - 1.0) < 0.03
+
+
+def test_repayment_ratio_and_principal():
+    assert total_repayment_ratio() == pytest.approx(1.1122, abs=1e-4)
+    assert abs(principal_for_instalment(1500_00) * total_repayment_ratio() - 46 * 1500_00) < 100
+
+
+BANDS = {  # (low, high) P25 of the last 12 weekly surpluses, taka
+    "shahana": (1500, math.inf), "kulsum": (1500, math.inf),
+    "rina": (300, 1500), "jahanara": (300, 1500),
+    "moriom": (-math.inf, 300),
+    "ayesha": (0.01, math.inf), "nasima": (0.01, math.inf), "rokeya": (0.01, math.inf),  # only "not broke"
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("member", cast(), ids=lambda m: m.borrower_id)
+def test_cast_member_sits_in_its_surplus_band(member):
+    last12 = weekly_truth(member, CAST_END, CAST_SEEDS[member.borrower_id])[-12:]
+    p25 = quantiles([w.surplus_paisa for w in last12], n=4)[0] / 100
+    low, high = BANDS[member.borrower_id]
+    assert low <= p25 < high
+
+
+def test_cast_matches_demo_profiles_and_constraints():
+    demo = {p.borrower_id: p for p in demo_profiles()}
+    assert [m.borrower_id for m in cast()] == list(demo)
+    for m in cast():
+        assert m.instalment_taka == demo[m.borrower_id].instalment_taka
+        assert m.archetype in ARCHETYPES
+        assert 4000 <= m.household_weekly_taka <= 6500
+        assert 0 <= m.other_income_weekly_taka <= 6000
+        assert 0 <= CAST_SEEDS[m.borrower_id] <= 199
+        grocery = m.archetype == "grocery"
+        assert (0.80 <= m.cost_ratio <= 0.88) if grocery else (0.30 <= m.cost_ratio <= 0.65)
+        assert (21_000 <= m.base_weekly_sales_taka <= 42_000) or not grocery
+
+
+def test_surplus_is_sales_minus_costs_plus_other_income_minus_spending():
+    for w in weekly_truth(_sim(), CAST_END, 0):
+        assert w.surplus_paisa == (
+            w.sales_paisa - w.business_cost_paisa + w.other_income_paisa
+            - w.household_paisa - w.instalment_paisa
+        )  # fmt: skip
