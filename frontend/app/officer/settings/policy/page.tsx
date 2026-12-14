@@ -37,7 +37,7 @@ export default function Policy() {
           <p className="cl-pagehead__sub">Limits that shape every recommendation</p>
         </div>
       </div>
-      <Card title="Policy v3" subtitle="Applies to new assessments from now; existing assessments keep the policy they were made under.">
+      <Card title="Policy default-1" subtitle="Applies to new assessments from now; existing assessments keep the policy they were made under.">
         <form className="app-form" onSubmit={(e) => { e.preventDefault(); if (!invalid) setSaved(true); }}>
           <div className="cl-grid cl-grid--4">
             {FIELDS.map(({ k, label, suffix }) => (

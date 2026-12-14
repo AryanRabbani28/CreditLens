@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Search, ChevronRight, ArrowUpRight } from 'lucide-react';
-import { cx, formatBDT, formatDate, Masked, useLang } from '@/components/creditlens/util';
+import { cx, formatBDT, formatDate, formatWeekdayDate, Masked, useLang } from '@/components/creditlens/util';
 import { Button, SegmentedControl, StatusChip } from '@/components/creditlens/core';
 import { Banner, EmptyState } from '@/components/creditlens/feedback';
 import { TracedFigure } from '@/components/creditlens/data';
@@ -24,14 +24,16 @@ export default function Portfolio() {
     .filter((b) => (filter === 'alerts' ? b.openAlerts > 0 : filter === 'stale' ? b.status === 'stale' : true))
     .filter((b) => !needle || b.name.toLowerCase().includes(needle) || b.area.toLowerCase().includes(needle));
   const lang = useLang();
-  const staleDays = borrowers.filter((b) => b.status === 'stale').map((b) => b.daysSinceUpdate);
+  // newest update date across borrowers; ISO dates sort as strings
+  const asOf = borrowers.map((b) => b.lastUpdated.slice(0, 10)).sort().at(-1);
+  const staleDays =borrowers.filter((b) => b.status === 'stale').map((b) => b.daysSinceUpdate);
   const borrowersFig = <TracedFigure value={borrowers.length} unit="count" provenance="observed" label="Active borrowers" size="xl" />;
   const alertsFig = <TracedFigure value={borrowers.reduce((n, b) => n + b.openAlerts, 0)} unit="count" provenance="inferred" label="Open alerts" size="xl" />;
   const leanFig = <TracedFigure value={borrowers.reduce((n, b) => n + b.leanWeeksNext4, 0)} unit="count" provenance="forecast" label="Lean weeks in the next 4 weeks, all borrowers" size="xl" />;
   return (
     <>
       <div className="app-dateline">
-        <span>Friday, 4 December</span>
+        <span>{asOf && formatWeekdayDate(asOf, lang)}</span>
         <SegmentedControl size="md" label="Filter" value={filter} onChange={setFilter}
           options={[{ value: 'all', label: 'All' }, { value: 'alerts', label: 'Alerts' }, { value: 'stale', label: 'Stale' }]} />
       </div>

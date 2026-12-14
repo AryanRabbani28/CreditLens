@@ -19,9 +19,9 @@ const monthly = [
   { weekStart: '2026-11-01', label: 'Nov', inflow: 69350, outflow: 50500, lean: false },
 ];
 const DRAWERS: Record<Key, { label: string; value: number; provenance: Provenance; src: string; sources: EvidenceSource[]; view: 'statement' | 'ledger'; rows?: number[] }> = {
-  digital: { label: 'Digital income · week of 30 Nov', value: 6350, provenance: 'observed', src: 'bKash statement', view: 'statement', rows: [0, 1, 5], sources: [rowSrc(0, 1), rowSrc(1, 2), rowSrc(5, 3), { id: 'c1', kind: 'correction', title: 'Row 1 recategorised: Cash-in → Business income', meta: 'Officer Tania · 4 Dec 2026' }] },
+  digital: { label: 'Digital income · week of 30 Nov', value: 6350, provenance: 'observed', src: 'bKash statement', view: 'statement', rows: [0, 1, 5], sources: [rowSrc(0, 1), rowSrc(1, 2), rowSrc(5, 3), { id: 'c1', kind: 'correction', title: 'Row 1 recategorised: Transfer in → Business income', meta: 'Officer Tania · 4 Dec 2026' }] },
   ledger: { label: 'Ledger income · week of 30 Nov', value: 5000, provenance: 'declared', src: 'paper ledger', view: 'ledger', sources: ledger.entries.filter((e) => e.type === 'income').map((e) => ({ id: e.id, n: e.n, kind: 'ledger_entry' as const, title: e.note, meta: `Photo 1 · entry ${e.n} · ${formatDate(e.date, { short: true })}`, amount: e.amount })) },
-  reconciled: { label: 'Reconciled income · week of 30 Nov', value: 9850, provenance: 'observed', src: 'statement + ledger', view: 'statement', rows: [0, 1, 5], sources: [rowSrc(0, 1), rowSrc(1, 2), rowSrc(5, 3), { id: 'led', kind: 'ledger_entry', title: '5 ledger entries (photo 1)', meta: 'Declared · BDT 5,000', amount: 5000 }, { id: 'dup', kind: 'correction', title: 'Confirmed duplicate removed', meta: 'Row 2 = ledger entry 2 · Officer Tania', amount: -1500 }] },
+  reconciled: { label: 'Reconciled income · week of 30 Nov', value: 9850, provenance: 'inferred', src: 'statement + ledger', view: 'statement', rows: [0, 1, 5], sources: [rowSrc(0, 1), rowSrc(1, 2), rowSrc(5, 3), { id: 'led', kind: 'ledger_entry', title: '5 ledger entries (photo 1)', meta: 'Declared · BDT 5,000', amount: 5000 }, { id: 'dup', kind: 'correction', title: 'Confirmed duplicate removed', meta: 'Row 2 = ledger entry 2 · Officer Tania', amount: -1500 }] },
   instalment: { label: 'Existing instalment', value: 1500, provenance: 'observed', src: 'bKash statement', view: 'statement', rows: [3], sources: [rowSrc(3, 1), { id: 'd1', kind: 'declaration', title: 'NGO loan, BDT 1,500 weekly, 18 weeks left', meta: 'Declared by borrower · 2 Dec 2026' }] },
   row: { label: 'Transaction', value: 0, provenance: 'observed', src: 'bKash statement', view: 'statement', rows: [0], sources: [] },
 };
@@ -57,7 +57,7 @@ function Evidence() {
       </Card>
 
       <div className="cl-grid cl-grid--4">
-        <StatTile label="Reconciled income, last week" figure={<TracedFigure value={summary.reconciledLastWeek} provenance="observed" label="Reconciled income, week of 30 Nov" size="xl" active={key === 'reconciled'} onOpen={() => open('reconciled')} />} caption="Statement + ledger, duplicate removed" />
+        <StatTile label="Reconciled income, last week" figure={<TracedFigure value={summary.reconciledLastWeek} provenance="inferred" label="Reconciled income, week of 30 Nov" size="xl" active={key === 'reconciled'} onOpen={() => open('reconciled')} />} caption="Statement + ledger, duplicate removed" />
         <StatTile label="Average weekly income" figure={<TracedFigure value={summary.avgWeeklyIncome} provenance="observed" label="Average weekly income" size="xl" onOpen={() => open('reconciled')} />} caption={`Volatility ${summary.volatility}%`} />
         <StatTile label="Lean weeks" figure={<TracedFigure value={summary.leanWeeks} unit="weeks" provenance="observed" label="Lean weeks in 16" size="xl" />} caption="of 16 · below BDT 11,000" />
         <StatTile label="Existing instalment" figure={<TracedFigure value={existingInstalment} provenance="observed" label="Existing weekly instalment" size="xl" active={key === 'instalment'} onOpen={() => open('instalment')} />} caption="Weekly · NGO loan" />
@@ -73,7 +73,7 @@ function Evidence() {
           <div><dt>Digital income records <ProvenanceTag kind="observed" compact /></dt><dd><TracedFigure value={6350} provenance="observed" label="Digital income records" active={key === 'digital'} onOpen={() => open('digital')} /></dd></div>
           <div><dt>Ledger income, photographed pages <ProvenanceTag kind="declared" compact /></dt><dd><TracedFigure value={5000} provenance="declared" label="Ledger income" active={key === 'ledger'} onOpen={() => open('ledger')} /></dd></div>
           <div><dt>Confirmed duplicate, same payment in both</dt><dd><TracedFigure value={-1500} provenance="observed" label="Confirmed duplicate" signed corrected onOpen={() => open('reconciled')} /></dd></div>
-          <div className="is-total"><dt>Reconciled income estimate</dt><dd><TracedFigure value={9850} provenance="observed" label="Reconciled income estimate" size="lg" active={key === 'reconciled'} onOpen={() => open('reconciled')} /></dd></div>
+          <div className="is-total"><dt>Reconciled income estimate</dt><dd><TracedFigure value={9850} provenance="inferred" label="Reconciled income estimate" size="lg" active={key === 'reconciled'} onOpen={() => open('reconciled')} /></dd></div>
         </dl>
       </Card>
 

@@ -38,7 +38,16 @@ export function formatDate(iso: string, opts: { lang?: Lang; short?: boolean } =
   if (lang === 'bn') return (short ? df.bnShort : df.bn).format(dt);
   return short ? `${d} ${MONTHS[m - 1]}` : `${d} ${MONTHS[m - 1]} ${y}`;
 }
-export const weekOf = (iso: string, lang: Lang = 'en') =>
+const wd = { en: new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), bn: new Intl.DateTimeFormat('bn-BD', { weekday: 'long', day: 'numeric', month: 'long' }) };
+/** "Friday, 4 December" (ISO yyyy-mm-dd read as a local date). */
+export function formatWeekdayDate(iso: string, lang: Lang = 'en'): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (lang === 'bn') return wd.bn.format(dt);
+  const p = Object.fromEntries(wd.en.formatToParts(dt).map((x) => [x.type, x.value]));
+  return `${p.weekday}, ${p.day} ${p.month}`;
+}
+export const weekOf =(iso: string, lang: Lang = 'en') =>
   lang === 'bn' ? `${formatDate(iso, { lang, short: true })} সপ্তাহ` : `Week of ${formatDate(iso, { short: true })}`;
 
 // ---------- masking (one utility, used everywhere; never ad-hoc) ----------

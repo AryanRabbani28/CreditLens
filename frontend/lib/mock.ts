@@ -49,8 +49,8 @@ export const declarations = [
 
 export const modelCard = {
   models: [
-    { id: 'baseline', name: 'Seasonal naive / recent median', kind: 'Baseline' },
-    { id: 'quantile-lgbm', name: 'Quantile LightGBM (quantile-lgbm 0.4)', kind: 'Quantile model' },
+    { id: 'baseline', name: 'Recent median / event-aligned seasonal naive', kind: 'Baseline' },
+    { id: 'residual_quantile', name: 'Residual quantile (residual_quantile 0.1)', kind: 'Quantile model' },
   ],
   limits: [
     'Short history: about 16 weeks per borrower.',

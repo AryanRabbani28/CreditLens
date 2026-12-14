@@ -387,6 +387,8 @@ button { font: inherit; color: inherit; }
 
 .cl-tour { position: fixed; z-index: 40; left: 50%; bottom: var(--space-5); transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); width: min(860px, calc(100% - 32px)); box-sizing: border-box; padding: 10px 10px 10px 12px; border-radius: var(--radius-pill); background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(var(--blur-material)); backdrop-filter: saturate(180%) blur(var(--blur-material)); box-shadow: var(--shadow-raised); }
 .cl-tour.is-inline { position: absolute; }
+/* Clear the 64px "Powered by Netlify" badge (fixed bottom-right) plus a small gap. */
+.cl-tour:not(.is-inline) { --netlify-badge: calc(var(--space-12) + var(--space-4)); bottom: calc(var(--netlify-badge) + var(--space-3)); }
 .cl-tour__ring { flex: none; }
 .cl-tour__ring-track { fill: none; stroke: var(--fill); stroke-width: 3; }
 .cl-tour__ring-fill { fill: none; stroke: var(--brand); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease-spring); }

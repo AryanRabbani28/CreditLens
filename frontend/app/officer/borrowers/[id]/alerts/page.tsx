@@ -17,7 +17,7 @@ function Alerts() {
   return (
     <>
       {source && (
-        <EvidenceDrawer onClose={() => setSource(false)} label="Week of 30 Nov inflow" value={9850} provenance="observed" provenanceSource="bKash statement"
+        <EvidenceDrawer onClose={() => setSource(false)} label="Week of 30 Nov inflow" value={9850} provenance="inferred" provenanceSource="statement + ledger"
           sources={[rowSrc(0, 1), rowSrc(1, 2), rowSrc(5, 3)]}>
           <StatementPageViewer page={statementPage} highlights={[0, 1, 5]} height={460} />
         </EvidenceDrawer>

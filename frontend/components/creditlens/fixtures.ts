@@ -73,7 +73,7 @@ export interface Txn {
   correction?: { from: string; to: string; by: string; at: string };
 }
 export const transactions: Txn[] = [
-  { id: 't1', date: '2026-11-30', description: 'Cash in · Agent 3391', amount: 2000, direction: 'in', category: 'Business income', confidence: 0.62, reason: 'Evening cash-in after market hours', provenance: 'observed', row: 0, flags: [], correction: { from: 'Cash-in (unclassified)', to: 'Business income', by: 'Officer Tania', at: '2026-12-04' } },
+  { id: 't1', date: '2026-11-30', description: 'Received from 01000000412', amount: 2000, direction: 'in', category: 'Business income', confidence: 0.62, reason: 'Same sender most evenings; could be a customer or family', provenance: 'observed', row: 0, flags: [], correction: { from: 'Transfer in', to: 'Business income', by: 'Officer Tania', at: '2026-12-04' } },
   { id: 't2', date: '2026-12-01', description: 'Merchant payment received · TrxID 9F4KD2821', amount: 1500, direction: 'in', category: 'Business income', confidence: 0.91, reason: 'Recurring payee, weekly cadence', provenance: 'observed', row: 1, flags: ['possible_duplicate'] },
   { id: 't3', date: '2026-12-01', description: 'Payment · Tea leaf wholesaler', amount: 2200, direction: 'out', category: 'Business expense', confidence: 0.88, reason: 'Known supplier, every Monday', provenance: 'observed', row: 2, flags: [] },
   { id: 't4', date: '2026-12-02', description: 'Send money to 01000000731', amount: 1500, direction: 'out', category: 'Loan repayment', confidence: 0.82, reason: 'Same amount every Tuesday', provenance: 'observed', row: 3, flags: ['possible_lender_payment'] },
@@ -87,7 +87,7 @@ export const transactions: Txn[] = [
 export interface StatementRow { date: string; trx: string; desc: string; pii?: string; debit?: number; credit?: number; balance: number; bbox: [number, number, number, number] }
 const ROW_TOP = 212, ROW_H = 24;
 const rows: Omit<StatementRow, 'bbox'>[] = [
-  { date: '30/11/26', trx: '7HQ2K1180', desc: 'Cash in · Agent 3391', credit: 2000, balance: 4350 },
+  { date: '30/11/26', trx: '7HQ2K1180', desc: 'Received from', pii: '01000000412', credit: 2000, balance: 4350 },
   { date: '01/12/26', trx: '9F4KD2821', desc: 'Merchant payment received', credit: 1500, balance: 5850 },
   { date: '01/12/26', trx: '9F4LA0377', desc: 'Payment · Tea leaf wholesaler', debit: 2200, balance: 3650 },
   { date: '02/12/26', trx: '9F5BC6610', desc: 'Send money to', pii: '01000000731', debit: 1500, balance: 2150 },

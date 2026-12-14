@@ -30,10 +30,10 @@ function stepEvidence(step: WaterfallStep): { provenanceSource: string; sources:
       viewer: <StatementPageViewer page={statementPage} highlights={[3]} height={460} />,
     };
     case 'buffer':
-    case 'cap': return { provenanceSource: 'lender policy v3', sources: [{ id: step.key, kind: 'policy', title: step.label, meta: step.note ?? 'Lender policy v3' }] };
+    case 'cap': return { provenanceSource: 'lender policy default-1', sources: [{ id: step.key, kind: 'policy', title: step.label, meta: step.note ?? 'Lender policy default-1' }] };
     default: return {
-      provenanceSource: 'quantile-lgbm 0.4',
-      sources: [{ id: step.key, kind: 'model', title: step.label, meta: `Inputs: ${step.note ?? step.label} · Assumptions: P25 = cautious estimate; lender policy v3` }],
+      provenanceSource: 'residual_quantile 0.1',
+      sources: [{ id: step.key, kind: 'model', title: step.label, meta: `Inputs: ${step.note ?? step.label} · Assumptions: P25 = cautious estimate; lender policy default-1` }],
     };
   }
 }
@@ -42,7 +42,7 @@ const Header = ({ onPolicy }: { onPolicy?: () => void }) => (
   <div className="cl-pagehead">
     <div>
       <h1 className="large-title"><T>Assessment</T></h1>
-      <p className="cl-pagehead__sub">Forecast made {formatDate('2026-12-04')} · Lender policy v3 · model quantile-lgbm 0.4</p>
+      <p className="cl-pagehead__sub">Forecast made {formatDate('2026-12-04')} · Lender policy default-1 · model residual_quantile 0.1</p>
     </div>
     {onPolicy && <Button variant="gray" icon={Settings2} onClick={onPolicy}>Policy settings</Button>}
   </div>
@@ -98,7 +98,7 @@ export default function Assessment() {
             { id: 'buf', title: 'Safety buffer', value: '12.5%' },
             { id: 'cap', title: 'Policy cap', value: '15% of income' },
           ], footer: 'P25 and P50 are estimates, not guarantees. The officer makes the decision.' },
-          { id: 'p', rows: [{ id: 'policy', title: 'Lender policy v3', subtitle: 'Applies to assessments from 1 Dec', accessory: 'chevron', onClick: toPolicy }] },
+          { id: 'p', rows: [{ id: 'policy', title: 'Lender policy default-1', subtitle: 'Applies to assessments from 1 Dec', accessory: 'chevron', onClick: toPolicy }] },
         ]} />
       </div>
     </>

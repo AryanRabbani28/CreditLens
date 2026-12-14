@@ -36,7 +36,7 @@ export default function Overview() {
       {id !== 'rina' ? <RinaOnlyEmpty /> : (
         <>
           <div className="cl-grid cl-grid--4">
-            <StatTile label="Reconciled income, last week" figure={<TracedFigure value={summary.reconciledLastWeek} provenance="observed" label="Reconciled income, week of 30 Nov" size="xl" onOpen={() => router.push('/officer/borrowers/rina/evidence')} />} caption="Statement + ledger, duplicate removed" />
+            <StatTile label="Reconciled income, last week" figure={<TracedFigure value={summary.reconciledLastWeek} provenance="inferred" label="Reconciled income, week of 30 Nov" size="xl" onOpen={() => router.push('/officer/borrowers/rina/evidence')} />} caption="Statement + ledger, duplicate removed" />
             <StatTile label="Average weekly income" figure={<TracedFigure value={summary.avgWeeklyIncome} provenance="observed" label="Average weekly income" size="xl" onOpen={() => router.push('/officer/borrowers/rina/evidence')} />} caption={`Volatility ${summary.volatility}%`} />
             <StatTile label="Lean weeks" figure={<TracedFigure value={summary.leanWeeks} unit="weeks" provenance="observed" label="Lean weeks in 16" size="xl" />} caption={`of ${rina.weeksOfRecords} · below BDT 11,000`} />
             <StatTile label="Existing instalment" figure={<TracedFigure value={existingInstalment} provenance="observed" label="Existing weekly instalment" size="xl" onOpen={() => router.push('/officer/borrowers/rina/evidence')} />} caption="Weekly · NGO loan" />
