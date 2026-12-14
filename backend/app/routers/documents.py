@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.engine.categorise import categorise
 from app.engine.parser import ParseError, parse_pdf
 from app.errors import ApiError
 from app.models import Borrower, Consent, Document, StatementPage, Transaction
@@ -79,6 +80,9 @@ def upload_document(
                       pii_boxes=p["pii_boxes"], png_raw=p["png_raw"], png_masked=p["png_masked"])
         for p in parsed["pages"]
     )
+    for r in rows:
+        c = categorise(r["description"], r["direction"])
+        r.update(category=c["category"], category_confidence=c["confidence"], category_reason=c["reason"])
     db.add_all(
         Transaction(id=uuid4().hex, document_id=doc_id, provenance="observed", **r) for r in rows
     )

@@ -483,6 +483,7 @@ interface Declaration { id: string; borrowerId: string;
   amount: number; frequency: 'weekly' | 'monthly';
   lender?: string; remainingInstalments?: number;     // obligation only
   earner?: 'spouse' | 'child' | 'parent' | 'other';   // other_income only: a role, never a name
+  source?: 'wage' | 'remittance' | 'allowance' | 'other'; // other_income only; a declared remittance is never added to observed remittances
   declaredBy: 'borrower' | 'officer'; declaredAt: string }
 
 interface StatementPage { documentId: string; page: number; imageUrl: string;
@@ -492,13 +493,31 @@ interface WeeklyPoint { weekStart: string; inflow: TracedValue; outflow: TracedV
   net: TracedValue; lean: boolean }
 
 interface ForecastPoint { weekStart: string; horizon: number;
-  p25: number; p50: number; p75: number; baseline?: number }
+  p25: number; p50: number; p75: number;       // BDT
+  baseline: number; baselineSeasonal?: number | null;  // recent median; seasonal naive when available (BDT)
+  zone: 'actionable' | 'higher_uncertainty' | 'illustrative';  // weeks 1–4 / 5–12 / 13+
+  band: 'empirical' | 'insufficient_residuals';
+  provenance: 'forecast' }
+
+interface ForecastResponse { historyWeeks: number; model: { id: string; version: string };
+  history: { weekStart: string; value: number; provenance: 'observed' }[];  // complete weeks of business income, BDT
+  points: ForecastPoint[] }
+
+interface PolicySettings { version: string;           // 'default-1' until the first PUT, then 'v1', 'v2', ...
+  createdAt: string | null;                           // null for the built-in defaults
+  bufferPct: number; capPct: number; capAbs: number | null;   // pct 0–1; BDT
+  minInstalment: number; maxInstalment: number; maxWeeklyShift: number;  // BDT
+  tenorMinWeeks: number; tenorMaxWeeks: number }
 
 interface Affordability {
   status: 'ok' | 'insufficient_evidence';
+  message?: string;                         // when insufficient: "Insufficient evidence to estimate repayment capacity."
   missing?: string[];                       // when insufficient
-  steps?: { key: string; label: string; value: TracedValue }[];  // waterfall order
+  steps?: { key: string; label: string; kind: 'start' | 'plus' | 'minus' | 'subtotal' | 'cap' | 'result';
+    value: TracedValue; note?: string }[];  // waterfall order
   recommendedMaxInstalment?: TracedValue;
+  instalmentLines?: { lender: string; weeklyAmount: number; provenance: 'observed' | 'declared';
+    excluded: boolean; reason?: string }[];  // existing instalments, one line per lender
   policyVersion: string;
 }
 
@@ -540,24 +559,25 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/borrowers` | Portfolio |
 | GET | `/borrowers/{id}` | Profile header |
 | POST | `/borrowers/{id}/consent` | Intake. Body `{ scope: 'statements' \| 'ledger' \| 'passport', givenBy: 'borrower' \| 'officer' }`; 201 `{ id, scope, givenBy, givenAt }` |
-| DELETE | `/borrowers/{id}/consent/{scope}` | Revoke. Sets `revokedAt` on active consents of that scope; 204. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_NOT_FOUND` 404 (no active consent of that scope) |
+| DELETE | `/borrowers/{id}/consent/{scope}` | Revoke. Sets `revokedAt` on active consents of that scope; 204. Revoking `statements` stops forecast and affordability from using stored statements (they return insufficient evidence with "Statement consent was withdrawn"); nothing is deleted. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_NOT_FOUND` 404 (no active consent of that scope) |
 | POST | `/borrowers/{id}/documents` (multipart, optional password) | Statement upload. Fields `file`, optional `password`; 201 `DocumentSummary`. Errors: `CONSENT_REQUIRED` 403, `FILE_TOO_LARGE` 413, `UNSUPPORTED_FILE` 415, `DUPLICATE_DOCUMENT` 409 (`details.documentId`), `PASSWORD_REQUIRED` / `WRONG_PASSWORD` / `UNREADABLE_PDF` / `UNRECOGNISED_LAYOUT` / `UNREADABLE_ROW` / `TOO_MANY_PAGES` / `RENDER_FAILED` 422 |
 | GET | `/documents/{docId}/pages/{n}` | Statement page image + boxes + PII boxes |
 | GET | `/borrowers/{id}/transactions` | Evidence table |
 | PATCH | `/transactions/{txId}` | Recategorise (records correction) |
 | POST | `/borrowers/{id}/ledger-photos` | Halkhata upload |
 | POST/PATCH/DELETE | `/ledger-photos/{photoId}/entries` | Ledger entry form |
-| POST | `/borrowers/{id}/declarations` | Expenses, obligations and other household income (body: `Declaration` without `id`, `declaredAt`) |
+| POST | `/borrowers/{id}/declarations` | Expenses, obligations and other household income (body: `Declaration` without `id`, `borrowerId`, `declaredAt`; amount in BDT, at most 2 decimals; `lender` / `remainingInstalments` obligation only, `earner` / `source` other_income only, else `VALIDATION_ERROR` 422); 201 `Declaration`. Append-only |
+| GET | `/borrowers/{id}/declarations` | Declarations, oldest first |
 | GET | `/borrowers/{id}/evidence-map` | Weekly chart, summary figures, coverage |
 | GET | `/borrowers/{id}/reconciliation` | Candidate matches + summary |
 | POST | `/reconciliation/{matchId}` (`confirm`/`reject`) | Reconciliation actions |
-| GET | `/borrowers/{id}/forecast` | Fan chart |
-| GET | `/borrowers/{id}/affordability` | Waterfall / insufficient evidence |
+| GET | `/borrowers/{id}/forecast` | Fan chart; 200 `ForecastResponse`. Under 8 complete weeks of records: `INSUFFICIENT_EVIDENCE` 422 with `details.missing` |
+| GET | `/borrowers/{id}/affordability` | Waterfall / insufficient evidence (200 with `status: 'insufficient_evidence'`, not an error) |
 | GET | `/borrowers/{id}/schedule` | Rigid vs fitted |
 | POST | `/borrowers/{id}/decisions` | Decision form |
 | GET | `/decisions/overrides` | Override log |
 | GET | `/borrowers/{id}/alerts` | Alerts tab |
-| GET/PUT | `/policy` | Policy settings |
+| GET/PUT | `/policy` | Policy settings. GET returns the latest `PolicySettings` (defaults if none stored); PUT appends a new version (body: `PolicySettings` without `version`, `createdAt`; min ≤ max, else `VALIDATION_ERROR` 422) and applies to new assessments only |
 | POST | `/passport/shares` · DELETE `/passport/shares/{id}` | Passport controls |
 | GET | `/p/{token}` | Public Passport |
 | GET | `/model-card` | Model card |

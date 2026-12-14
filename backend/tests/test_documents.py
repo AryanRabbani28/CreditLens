@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db import dhaka_today, get_db
+from app.engine.categories import CATEGORIES
 from app.main import app
 from app.models import Consent, Document, StatementPage, Transaction
 from app.routers import documents
@@ -97,9 +98,19 @@ def test_happy_path(env):
         assert all(p.png_raw[:4] == b"\x89PNG" and p.png_masked[:4] == b"\x89PNG" and p.pii_boxes for p in pages)
         txns = s.scalars(select(Transaction)).all()
         assert len(txns) == 33
-        assert all(t.provenance == "observed" and t.category is None and t.time is not None for t in txns)
+        assert all(t.provenance == "observed" and t.time is not None for t in txns)
         assert all(t.fee_paisa <= 0 and t.bbox_x1 > t.bbox_x0 for t in txns)
         assert {t.page for t in txns} == {1, 2}
+
+
+def test_upload_categorises_every_row(env):
+    client, engine = env
+    consent(client)
+    upload(client, RINA, PW)
+    with Session(engine) as s:
+        txns = s.scalars(select(Transaction)).all()
+    assert txns and all(t.category in CATEGORIES and t.category_reason for t in txns)
+    assert all(0 <= t.category_confidence <= 1 for t in txns)
 
 
 def test_balance_break_warning(env):

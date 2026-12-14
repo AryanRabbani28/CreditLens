@@ -10,12 +10,15 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.errors import ApiError
-from app.routers import borrowers, consents, documents
+from app.routers import assessment, borrowers, consents, declarations, documents, policy
 
 app = FastAPI(title="CreditLens API")
 app.include_router(borrowers.router)
 app.include_router(consents.router)
 app.include_router(documents.router)
+app.include_router(declarations.router)
+app.include_router(policy.router)
+app.include_router(assessment.router)
 logger = logging.getLogger("creditlens")
 
 

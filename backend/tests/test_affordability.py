@@ -244,3 +244,52 @@ def test_no_banned_phrases_in_output():
     text = repr(run()).lower() + repr(run(history_weeks=1)).lower()
     for banned in ("score", "creditworth", "default", "risk"):
         assert banned not in text.replace("default-1", "")
+
+
+def _remit_run(monthly, declared_amount, **kw):
+    return run(
+        declarations=[decl("d-oi", "other_income", 2000, earner="spouse"),
+                      decl("d-hh", "household_expense", 5250),
+                      decl("d-rm", "other_income", declared_amount, earner="parent", source="remittance")],
+        remittance_monthly_paisa=monthly, remittance_refs=[REF], **kw)
+
+
+def test_declared_remittance_not_added_to_observed_remittances():
+    observed = round(250000 * 12 / 52)  # smallest month 2500 taka -> 57692 paisa a week
+    out = _remit_run([0, 3000 * TK, 2500 * TK, 4000 * TK], 100)  # declared 100 taka/week is smaller
+    assert val(out, "remittances") == observed
+    assert val(out, "other_income") == 200000  # declared remittance removed from other income
+    assert steps(out)["remittances"]["value"]["provenance"] == "observed"
+    assert steps(out)["remittances"]["value"]["refs"] == [REF]
+    assert steps(out)["remittances"]["note"] == "Larger of observed and declared remittances; not added together"
+
+
+def test_declared_remittance_larger_than_observed_wins_not_summed():
+    out = _remit_run([0, 3000 * TK, 2500 * TK, 4000 * TK], 1000)
+    assert val(out, "remittances") == 100000
+    assert val(out, "other_income") == 200000
+    s = steps(out)["remittances"]["value"]
+    assert s["provenance"] == "declared" and [r["declarationId"] for r in s["refs"]] == ["d-rm"]
+    assert val(out, "remaining") == 1500000 - 400000 - 525000 - 150000 - 187500 == 237500  # remittance counted once
+
+
+def test_declared_remittance_tie_goes_to_observed():
+    observed = round(250000 * 12 / 52)
+    out = run(declarations=[decl("d-hh", "household_expense", 5250),
+                            {**decl("d-rm", "other_income", 0, source="remittance", earner="other"), "amount": observed}],
+              remittance_monthly_paisa=[0, 3000 * TK, 2500 * TK, 4000 * TK], remittance_refs=[REF])
+    assert steps(out)["remittances"]["value"]["provenance"] == "observed"
+    assert "other_income" not in steps(out)
+
+
+def test_declared_remittance_stays_in_other_income_when_observed_not_counted():
+    out = _remit_run([0, 0, 3000 * TK, 3000 * TK], 1000)
+    assert "remittances" not in steps(out)
+    assert val(out, "other_income") == 300000  # 2000 + 1000, as before
+    assert {r["declarationId"] for r in steps(out)["other_income"]["value"]["refs"]} == {"d-oi", "d-rm"}
+
+
+def test_other_income_without_source_unaffected_by_observed_remittances():
+    out = run(remittance_monthly_paisa=[0, 3000 * TK, 2500 * TK, 4000 * TK], remittance_refs=[REF])
+    assert val(out, "other_income") == 200000
+    assert steps(out)["remittances"]["note"] == "Received in 3 of the last 4 months; smallest month used"

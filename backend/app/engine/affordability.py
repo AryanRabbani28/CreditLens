@@ -116,16 +116,24 @@ def affordability(
           "assumptions": ["Average P25 of weekly business income, weeks 1–4"]}], "Average P25, weeks 1–4")
 
     other = of("other_income")
+    observed_remit = None
+    if len(remittance_monthly_paisa) == 4 and sum(m > 0 for m in remittance_monthly_paisa) >= 3:
+        n = sum(m > 0 for m in remittance_monthly_paisa)
+        observed_remit = {"paisa": round(min(m for m in remittance_monthly_paisa if m > 0) * 12 / 52),
+                          "refs": list(remittance_refs), "n": n}
+    # Declared remittances leave other income only when the remittances step takes their place.
+    decl_remit = [d for d in other if d.get("source") == "remittance"] if observed_remit else []
+    other = [d for d in other if d not in decl_remit]
     other_weekly = sum(_weekly(d) for d in other)
     if other_weekly:
         add("other_income", "Other household income", "plus", other_weekly, "declared", [_ref(d) for d in other])
 
     remit = 0
-    if len(remittance_monthly_paisa) == 4 and sum(m > 0 for m in remittance_monthly_paisa) >= 3:
-        remit = round(min(m for m in remittance_monthly_paisa if m > 0) * 12 / 52)
-        n = sum(m > 0 for m in remittance_monthly_paisa)
-        add("remittances", "Regular remittances", "plus", remit, "observed", list(remittance_refs),
-            f"Received in {n} of the last 4 months; smallest month used")
+    if observed_remit:
+        remit, r_prov, r_refs, _ = _larger(observed_remit, decl_remit)
+        add("remittances", "Regular remittances", "plus", remit, r_prov, r_refs,
+            "Larger of observed and declared remittances; not added together" if decl_remit
+            else f"Received in {observed_remit['n']} of the last 4 months; smallest month used")
 
     b, b_prov, b_refs, b_both = _larger(observed_business_expense_weekly, of("business_expense"))
     add("business", "Business expenses", "minus", -b, b_prov, b_refs,

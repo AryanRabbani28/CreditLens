@@ -123,3 +123,53 @@ class Transaction(Base):
     provenance: Mapped[str] = mapped_column(default="observed")
     # e.g. possible_lender_payment, balance_inconsistency, possible_duplicate
     flags: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class Declaration(Base):
+    # Append-only: a correction is a new row, never an edit.
+    __tablename__ = "declarations"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('household_expense', 'business_expense', 'obligation', 'other_income')",
+            name="ck_declarations_kind",
+        ),
+        CheckConstraint("amount_paisa > 0", name="ck_declarations_amount_paisa"),
+        CheckConstraint("frequency IN ('weekly', 'monthly')", name="ck_declarations_frequency"),
+        CheckConstraint("remaining_instalments IS NULL OR remaining_instalments >= 0", name="ck_declarations_remaining"),
+        CheckConstraint(
+            "earner IS NULL OR earner IN ('spouse', 'child', 'parent', 'other')", name="ck_declarations_earner"
+        ),
+        CheckConstraint(
+            "source IS NULL OR source IN ('wage', 'remittance', 'allowance', 'other')", name="ck_declarations_source"
+        ),
+        CheckConstraint("declared_by IN ('borrower', 'officer')", name="ck_declarations_declared_by"),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    kind: Mapped[str]
+    amount_paisa: Mapped[int]
+    frequency: Mapped[str]
+    lender: Mapped[str | None]  # obligation only
+    remaining_instalments: Mapped[int | None]  # obligation only
+    earner: Mapped[str | None]  # other_income only: a role, never a name
+    source: Mapped[str | None]  # other_income only
+    declared_by: Mapped[str]
+    declared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PolicyVersion(Base):
+    # Append-only: PUT /policy adds a version, rows are never updated.
+    __tablename__ = "policies"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    version: Mapped[str] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    buffer_pct: Mapped[float]
+    cap_pct: Mapped[float]
+    cap_abs_paisa: Mapped[int | None]
+    min_instalment_paisa: Mapped[int]
+    max_instalment_paisa: Mapped[int]
+    max_weekly_shift_paisa: Mapped[int]
+    tenor_min_weeks: Mapped[int]
+    tenor_max_weeks: Mapped[int]

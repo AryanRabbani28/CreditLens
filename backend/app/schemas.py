@@ -1,5 +1,5 @@
 import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
@@ -7,6 +7,15 @@ from pydantic.alias_generators import to_camel
 
 class CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+def taka(paisa: int) -> float:
+    """The one paisa-to-taka conversion; engine and DB hold integer paisa, the API returns taka."""
+    return paisa / 100
+
+
+def paisa(taka_amount) -> int:
+    return round(taka_amount * 100)
 
 
 class NextInstalment(CamelModel):
@@ -48,3 +57,94 @@ class DocumentSummary(CamelModel):
     date_from: datetime.date
     date_to: datetime.date
     warnings: list[DocumentWarning]
+
+
+class Declaration(CamelModel):
+    id: str
+    borrower_id: str
+    kind: Literal["household_expense", "business_expense", "obligation", "other_income"]
+    amount: float  # taka
+    frequency: Literal["weekly", "monthly"]
+    lender: str | None = None
+    remaining_instalments: int | None = None
+    earner: Literal["spouse", "child", "parent", "other"] | None = None
+    source: Literal["wage", "remittance", "allowance", "other"] | None = None
+    declared_by: Literal["borrower", "officer"]
+    declared_at: datetime.datetime
+
+
+class PolicySettings(CamelModel):
+    version: str
+    created_at: datetime.datetime | None  # null for the built-in defaults
+    buffer_pct: float
+    cap_pct: float
+    cap_abs: float | None  # taka
+    min_instalment: float
+    max_instalment: float
+    max_weekly_shift: float
+    tenor_min_weeks: int
+    tenor_max_weeks: int
+
+
+class ModelInfo(CamelModel):
+    id: str
+    version: str
+
+
+class ForecastHistoryPoint(CamelModel):
+    week_start: datetime.date
+    value: float  # taka
+    provenance: Literal["observed"]
+
+
+class ForecastPointOut(CamelModel):
+    week_start: datetime.date
+    horizon: int
+    p25: float  # taka
+    p50: float
+    p75: float
+    baseline: float  # recent median
+    baseline_seasonal: float | None
+    zone: Literal["actionable", "higher_uncertainty", "illustrative"]
+    band: Literal["empirical", "insufficient_residuals"]
+    provenance: Literal["forecast"]
+
+
+class ForecastResponse(CamelModel):
+    history_weeks: int
+    model: ModelInfo
+    history: list[ForecastHistoryPoint]
+    points: list[ForecastPointOut]
+
+
+class TracedValue(CamelModel):
+    value: float
+    unit: Literal["BDT", "weeks", "percent", "count"]
+    provenance: Literal["observed", "declared", "inferred", "forecast"]
+    refs: list[dict[str, Any]]  # SourceRef, already camelCase
+
+
+class AffordabilityStep(CamelModel):
+    key: str
+    label: str
+    kind: Literal["start", "plus", "minus", "subtotal", "cap", "result"]
+    value: TracedValue
+    note: str | None = None
+
+
+class InstalmentLine(CamelModel):
+    lender: str
+    weekly_amount: float  # taka
+    provenance: Literal["observed", "declared"]
+    excluded: bool
+    reason: str | None = None
+
+
+class Affordability(CamelModel):
+    status: Literal["ok", "insufficient_evidence"]
+    message: str | None = None
+    missing: list[str] | None = None
+    steps: list[AffordabilityStep] | None = None
+    recommended_max_instalment: TracedValue | None = None
+    instalment_lines: list[InstalmentLine] | None = None
+    policy_version: str
