@@ -125,6 +125,21 @@ class Transaction(Base):
     flags: Mapped[list] = mapped_column(JSON, default=list)
 
 
+class TransactionCorrection(Base):
+    # Append-only: a recategorisation is a new row; transactions.category keeps the original.
+    __tablename__ = "transaction_corrections"
+    __table_args__ = (CheckConstraint("field IN ('category')", name="ck_transaction_corrections_field"),)
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    transaction_id: Mapped[str] = mapped_column(ForeignKey("transactions.id"))
+    field: Mapped[str]
+    from_value: Mapped[str]
+    to_value: Mapped[str]
+    by: Mapped[str]
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None]
+
+
 class Declaration(Base):
     # Append-only: a correction is a new row, never an edit.
     __tablename__ = "declarations"

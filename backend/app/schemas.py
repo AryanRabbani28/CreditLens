@@ -1,7 +1,7 @@
 import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 from pydantic.alias_generators import to_camel
 
 
@@ -148,3 +148,80 @@ class Affordability(CamelModel):
     recommended_max_instalment: TracedValue | None = None
     instalment_lines: list[InstalmentLine] | None = None
     policy_version: str
+
+
+class CorrectionOut(CamelModel):
+    from_: str = Field(alias="from")
+    to: str
+    by: str
+    at: datetime.datetime
+    note: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_note(self, handler):
+        out = handler(self)
+        if out.get("note") is None:
+            out.pop("note", None)
+        return out
+
+
+class TransactionOut(CamelModel):
+    id: str
+    date: datetime.date
+    description: str
+    amount: float  # taka
+    direction: Literal["in", "out"]
+    category: str  # effective: the latest correction, else the original
+    category_confidence: float | None
+    category_reason: str | None
+    provenance: Literal["observed", "declared", "inferred", "forecast"]
+    source: dict[str, Any]  # SourceRef (statement_row), already camelCase
+    flags: list[str]
+    corrections: list[CorrectionOut]
+
+
+class StatementPageOut(CamelModel):
+    document_id: str
+    page: int
+    image_url: str  # relative to the API base
+    width_pt: float
+    height_pt: float
+    pii_boxes: list[list[float]]
+
+
+class WeeklyPointOut(CamelModel):
+    week_start: datetime.date
+    inflow: TracedValue
+    outflow: TracedValue
+    net: TracedValue
+    lean: bool
+
+
+class MonthlyPointOut(CamelModel):
+    month_start: datetime.date
+    inflow: TracedValue
+    outflow: TracedValue
+    net: TracedValue
+
+
+class EvidenceSummary(CamelModel):
+    avg_weekly_income: TracedValue | None
+    volatility: TracedValue | None
+    lean_weeks: TracedValue | None
+    obligations: TracedValue | None
+
+
+class Coverage(CamelModel):
+    observed: float
+    declared: float
+
+
+class EvidenceMap(CamelModel):
+    date_from: datetime.date | None
+    date_to: datetime.date | None
+    weeks_of_records: int
+    lean_threshold: float | None  # taka
+    coverage: Coverage | None
+    weekly: list[WeeklyPointOut]
+    monthly: list[MonthlyPointOut]
+    summary: EvidenceSummary

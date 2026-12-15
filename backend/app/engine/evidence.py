@@ -5,7 +5,10 @@ description, document_id, page, row_index and bbox (x0, top, x1, bottom). Amount
 """
 
 import calendar
+import statistics
 from datetime import date, timedelta
+
+from app.engine.affordability import weekly_amount
 
 LOOKBACK_WEEKS = 8
 
@@ -82,3 +85,64 @@ def observed_instalments(txs: list[dict], has_declared_obligations: bool) -> lis
     if m is None:
         return []
     return [{"lender": "Observed lender payments", "weekly_paisa": m["paisa"], "refs": m["refs"]}]
+
+
+def _traced(value, unit, provenance, rows):
+    return {"value": value, "unit": unit, "provenance": provenance, "refs": [_ref(t) for t in rows]}
+
+
+def _flows(rows: list[dict]) -> dict:
+    inn, out = [t for t in rows if t["direction"] == "in"], [t for t in rows if t["direction"] == "out"]
+    i, o = sum(t["amount_paisa"] for t in inn), sum(t["amount_paisa"] for t in out)
+    return {"inflow": _traced(i, "BDT", "observed", inn), "outflow": _traced(o, "BDT", "observed", out),
+            "net": _traced(i - o, "BDT", "observed", inn + out)}
+
+
+def evidence_map(txs: list[dict], declarations: list[dict]) -> dict:
+    """Weekly and monthly inflow/outflow, lean weeks and summary figures. Integer paisa, traced values."""
+    weeks = _weeks(txs)
+    date_from = min((t["date"] for t in txs), default=None)
+    date_to = max((t["date"] for t in txs), default=None)
+    by_week = {ws: [] for ws in weeks}
+    by_month: dict[tuple[int, int], list[dict]] = {}
+    for t in txs:
+        by_month.setdefault((t["date"].year, t["date"].month), []).append(t)
+        ws = t["date"] - timedelta(days=t["date"].weekday())
+        if ws in by_week:
+            by_week[ws].append(t)
+
+    income = {ws: [t for t in rows if _match(t, "business_income", "in")] for ws, rows in by_week.items()}
+    totals = {ws: sum(t["amount_paisa"] for t in rows) for ws, rows in income.items()}
+    threshold = round(0.8 * statistics.median(totals.values())) if totals else None
+    lean = {ws for ws, v in totals.items() if v < threshold} if totals else set()
+
+    weekly = [{"week_start": ws, **_flows(rows), "lean": ws in lean} for ws, rows in by_week.items()]
+
+    monthly = []
+    y, m = (date_from.year, date_from.month) if txs else (0, 1)
+    while txs and (y, m) <= (date_to.year, date_to.month):
+        if date(y, m, 1) >= date_from and date(y, m, calendar.monthrange(y, m)[1]) <= date_to:
+            monthly.append({"month_start": date(y, m, 1), **_flows(by_month.get((y, m), []))})
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+
+    all_income = [t for rows in income.values() for t in rows]
+    mean = sum(totals.values()) / len(totals) if totals else None
+    summary = {"avg_weekly_income": None, "volatility": None, "lean_weeks": None, "obligations": None}
+    if weeks:
+        summary["avg_weekly_income"] = _traced(round(mean), "BDT", "observed", all_income)
+        summary["lean_weeks"] = _traced(len(lean), "weeks", "inferred", [t for ws in lean for t in income[ws]])
+    if len(weeks) >= 2 and mean:
+        vol = round(statistics.pstdev(totals.values()) / mean * 100, 1)
+        summary["volatility"] = _traced(vol, "percent", "inferred", all_income)
+    if instalments := observed_instalments(txs, False):
+        summary["obligations"] = {"value": instalments[0]["weekly_paisa"], "unit": "BDT", "provenance": "observed",
+                                  "refs": instalments[0]["refs"]}
+
+    observed = round(mean) if mean else 0
+    declared = sum(weekly_amount(d) for d in declarations if d["kind"] == "other_income")
+    # ponytail: no "unknown" share until ledger data exists; it needs the halkhata entries
+    coverage = None if observed + declared == 0 else {
+        "observed": round(observed / (observed + declared), 3), "declared": round(declared / (observed + declared), 3)}
+
+    return {"date_from": date_from, "date_to": date_to, "weeks_of_records": len(weeks), "weekly": weekly,
+            "lean_threshold": threshold, "monthly": monthly, "summary": summary, "coverage": coverage}

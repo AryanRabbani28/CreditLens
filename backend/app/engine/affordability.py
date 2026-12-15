@@ -19,7 +19,7 @@ class Policy:
     cap_abs_paisa: int | None = None  # optional absolute cap; the cap is the smaller of the two
 
 
-def _weekly(d):
+def weekly_amount(d):
     return d["amount"] if d["frequency"] == "weekly" else round(d["amount"] * 12 / 52)
 
 
@@ -30,7 +30,7 @@ def _ref(d):
 
 def _larger(observed, decls):
     """Larger of observed and declared weekly amounts, never their sum."""
-    declared = sum(_weekly(d) for d in decls)
+    declared = sum(weekly_amount(d) for d in decls)
     if observed is not None and observed["paisa"] >= declared:
         return observed["paisa"], "observed", list(observed["refs"]), bool(decls)
     return declared, "declared", [_ref(d) for d in decls], observed is not None
@@ -60,7 +60,7 @@ def _instalments(declarations, observed, weeks_until_new_loan):
         live = [d for d in g["decls"]
                 if _remaining_weeks(d) is None or _remaining_weeks(d) >= weeks_until_new_loan]
         excluded = bool(g["decls"]) and not live
-        declared = sum(_weekly(d) for d in (g["decls"] if excluded else live))
+        declared = sum(weekly_amount(d) for d in (g["decls"] if excluded else live))
         obs = g["obs"] if g["obs_refs"] else None
         prov = "observed" if obs is not None and obs >= declared else "declared"
         line = {"lender": g["lender"], "weekly_paisa": max(declared, obs or 0), "provenance": prov,
@@ -124,7 +124,7 @@ def affordability(
     # Declared remittances leave other income only when the remittances step takes their place.
     decl_remit = [d for d in other if d.get("source") == "remittance"] if observed_remit else []
     other = [d for d in other if d not in decl_remit]
-    other_weekly = sum(_weekly(d) for d in other)
+    other_weekly = sum(weekly_amount(d) for d in other)
     if other_weekly:
         add("other_income", "Other household income", "plus", other_weekly, "declared", [_ref(d) for d in other])
 

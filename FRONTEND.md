@@ -464,11 +464,11 @@ interface BorrowerSummary {
 
 interface Transaction {
   id: string; date: string; description: string; amount: number;
-  direction: 'in' | 'out'; category: string;
-  categoryConfidence: number; categoryReason: string;
+  direction: 'in' | 'out'; category: string;           // category is the effective one: latest correction, else the original
+  categoryConfidence: number | null; categoryReason: string | null;
   provenance: Provenance; source: SourceRef;
   flags: ('possible_lender_payment' | 'balance_inconsistency' | 'possible_duplicate')[];
-  corrections?: Correction[];
+  corrections: Correction[];                           // oldest first, [] when none
 }
 
 interface LedgerPhoto { id: string; url: string; width: number; height: number;
@@ -486,11 +486,23 @@ interface Declaration { id: string; borrowerId: string;
   source?: 'wage' | 'remittance' | 'allowance' | 'other'; // other_income only; a declared remittance is never added to observed remittances
   declaredBy: 'borrower' | 'officer'; declaredAt: string }
 
-interface StatementPage { documentId: string; page: number; imageUrl: string;
+interface StatementPage { documentId: string; page: number;
+  imageUrl: string;   // relative to the API base; the masked image by default, append `?masked=false` for the raw one (never in privacy mode)
   widthPt: number; heightPt: number; piiBoxes: [number, number, number, number][] }
 
 interface WeeklyPoint { weekStart: string; inflow: TracedValue; outflow: TracedValue;
-  net: TracedValue; lean: boolean }
+  net: TracedValue; lean: boolean }   // lean: business income below 80% of the median week
+
+interface MonthlyPoint { monthStart: string; inflow: TracedValue; outflow: TracedValue; net: TracedValue }
+
+interface EvidenceMap {
+  dateFrom: string | null; dateTo: string | null; weeksOfRecords: number;
+  leanThreshold: number | null;                        // BDT; 80% of the median weekly business income
+  coverage: { observed: number; declared: number } | null;  // shares of weekly income, 0–1; no unknown share until ledger data exists
+  weekly: WeeklyPoint[];                               // complete Mon–Sun weeks only
+  monthly: MonthlyPoint[];                             // calendar months fully inside the records
+  summary: { avgWeeklyIncome: TracedValue | null; volatility: TracedValue | null;  // volatility in percent
+    leanWeeks: TracedValue | null; obligations: TracedValue | null } }  // each null when it cannot be computed
 
 interface ForecastPoint { weekStart: string; horizon: number;
   p25: number; p50: number; p75: number;       // BDT
@@ -561,14 +573,15 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | POST | `/borrowers/{id}/consent` | Intake. Body `{ scope: 'statements' \| 'ledger' \| 'passport', givenBy: 'borrower' \| 'officer' }`; 201 `{ id, scope, givenBy, givenAt }` |
 | DELETE | `/borrowers/{id}/consent/{scope}` | Revoke. Sets `revokedAt` on active consents of that scope; 204. Revoking `statements` stops forecast and affordability from using stored statements (they return insufficient evidence with "Statement consent was withdrawn"); nothing is deleted. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_NOT_FOUND` 404 (no active consent of that scope) |
 | POST | `/borrowers/{id}/documents` (multipart, optional password) | Statement upload. Fields `file`, optional `password`; 201 `DocumentSummary`. Errors: `CONSENT_REQUIRED` 403, `FILE_TOO_LARGE` 413, `UNSUPPORTED_FILE` 415, `DUPLICATE_DOCUMENT` 409 (`details.documentId`), `PASSWORD_REQUIRED` / `WRONG_PASSWORD` / `UNREADABLE_PDF` / `UNRECOGNISED_LAYOUT` / `UNREADABLE_ROW` / `TOO_MANY_PAGES` / `RENDER_FAILED` 422 |
-| GET | `/documents/{docId}/pages/{n}` | Statement page image + boxes + PII boxes |
-| GET | `/borrowers/{id}/transactions` | Evidence table |
-| PATCH | `/transactions/{txId}` | Recategorise (records correction) |
+| GET | `/documents/{docId}/pages/{n}` | `StatementPage`: image URL, size, PII boxes. `PAGE_NOT_FOUND` 404 |
+| GET | `/documents/{docId}/pages/{n}/image?masked=true` | PNG, `Cache-Control: no-store`. `masked=true` (default) serves the masked page, `masked=false` the raw one; masked never falls back to raw. `PAGE_NOT_FOUND` / `PAGE_IMAGE_NOT_FOUND` 404 |
+| GET | `/borrowers/{id}/transactions` | Evidence table; plain `Transaction[]` ordered by date, document, page, row (empty without documents). Errors: `BORROWER_NOT_FOUND` 404 |
+| PATCH | `/transactions/{txId}` | Recategorise. Body `{ category: <one of the fixed categories>, note?: string (max 500) }`; 200 updated `Transaction`. Appends a correction (from, to, by, at, note) and never overwrites the original; the same category again changes nothing. Forecast and affordability use the corrected category. Errors: `TRANSACTION_NOT_FOUND` 404, `VALIDATION_ERROR` 422 |
 | POST | `/borrowers/{id}/ledger-photos` | Halkhata upload |
 | POST/PATCH/DELETE | `/ledger-photos/{photoId}/entries` | Ledger entry form |
 | POST | `/borrowers/{id}/declarations` | Expenses, obligations and other household income (body: `Declaration` without `id`, `borrowerId`, `declaredAt`; amount in BDT, at most 2 decimals; `lender` / `remainingInstalments` obligation only, `earner` / `source` other_income only, else `VALIDATION_ERROR` 422); 201 `Declaration`. Append-only |
 | GET | `/borrowers/{id}/declarations` | Declarations, oldest first |
-| GET | `/borrowers/{id}/evidence-map` | Weekly chart, summary figures, coverage |
+| GET | `/borrowers/{id}/evidence-map` | `EvidenceMap`: weekly chart, monthly totals, summary figures, coverage. A week is lean when its business income is below 80% of the median week. 200 with `weeksOfRecords: 0` and null summary values when there are no records |
 | GET | `/borrowers/{id}/reconciliation` | Candidate matches + summary |
 | POST | `/reconciliation/{matchId}` (`confirm`/`reject`) | Reconciliation actions |
 | GET | `/borrowers/{id}/forecast` | Fan chart; 200 `ForecastResponse`. Under 8 complete weeks of records: `INSUFFICIENT_EVIDENCE` 422 with `details.missing` |
@@ -582,6 +595,8 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/p/{token}` | Public Passport |
 | GET | `/model-card` | Model card |
 | POST | `/demo/reset` · POST `/demo/replay-week` | Demo controls (demo builds only) |
+
+With statement consent withdrawn, the transactions, evidence-map, page and image endpoints and PATCH return `CONSENT_WITHDRAWN` 403 ("Statement consent was withdrawn.").
 
 Error shape expected: `{ "error": { "code": "INSUFFICIENT_EVIDENCE", "message": "...", "details": {...} } }`. Frontend maps known codes to friendly bilingual messages.
 

@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from app.engine.evidence import (
+    evidence_map,
     monthly_remittances,
     observed_instalments,
     weekly_mean,
@@ -106,3 +107,102 @@ def test_observed_instalments():
     assert [r["rowIndex"] for r in line["refs"]] == [2, 3]
     assert observed_instalments(txs, has_declared_obligations=True) == []
     assert observed_instalments(anchor(MON, MON + timedelta(13)), has_declared_obligations=False) == []
+
+
+def decl(kind, amount, frequency="monthly", i=1):
+    return {"id": f"dc{i}", "kind": kind, "amount": amount, "frequency": frequency,
+            "declared_by": "officer", "declared_at": "2026-06-01T00:00:00+00:00"}
+
+
+def four_weeks(incomes):
+    """Complete weeks from MON, one business_income row per week (row i), plus an outflow in week 1."""
+    txs = anchor(MON, MON + timedelta(7 * len(incomes) - 1))
+    txs += [tx(MON + timedelta(7 * i), v, row=i + 1) for i, v in enumerate(incomes)]
+    return txs
+
+
+def test_evidence_map_weekly_sums_refs_and_edge_weeks():
+    # Wed 06-17 .. Tue 07-07 -> complete weeks 06-22 and 06-29 only
+    txs = anchor(date(2026, 6, 17), date(2026, 7, 7)) + [
+        tx(date(2026, 6, 17), 999, row=1),  # partial first week
+        tx(date(2026, 6, 22), 100, row=2), tx(date(2026, 6, 28), 50, row=3),
+        tx(date(2026, 6, 23), 30, category="household_expense", direction="out", row=4),
+        tx(date(2026, 7, 6), 777, row=5),  # partial last week
+    ]
+    em = evidence_map(txs, [])
+    assert em["date_from"] == date(2026, 6, 17) and em["date_to"] == date(2026, 7, 7)
+    assert em["weeks_of_records"] == 2
+    w1, w2 = em["weekly"]
+    assert w1["week_start"] == date(2026, 6, 22)
+    assert (w1["inflow"]["value"], w1["outflow"]["value"], w1["net"]["value"]) == (150, 30, 120)
+    assert w1["inflow"]["unit"] == "BDT" and w1["inflow"]["provenance"] == "observed"
+    assert [r["rowIndex"] for r in w1["inflow"]["refs"]] == [2, 3]
+    assert [r["rowIndex"] for r in w1["outflow"]["refs"]] == [4]
+    assert [r["rowIndex"] for r in w1["net"]["refs"]] == [2, 3, 4]
+    assert (w2["inflow"]["value"], w2["outflow"]["value"], w2["net"]["value"]) == (0, 0, 0)
+
+
+def test_evidence_map_lean_threshold_and_flags():
+    # median of [1000, 1000, 1000, 500, 1000] = 1000 -> threshold 800; only 500 is lean
+    em = evidence_map(four_weeks([1000, 1000, 1000, 500, 1000]), [])
+    assert em["lean_threshold"] == 800
+    assert [w["lean"] for w in em["weekly"]] == [False, False, False, True, False]
+    s = em["summary"]
+    assert s["lean_weeks"]["value"] == 1 and s["lean_weeks"]["unit"] == "weeks"
+    assert s["lean_weeks"]["provenance"] == "inferred"
+    assert [r["rowIndex"] for r in s["lean_weeks"]["refs"]] == [4]
+    assert s["avg_weekly_income"]["value"] == 900 and s["avg_weekly_income"]["provenance"] == "observed"
+    assert len(s["avg_weekly_income"]["refs"]) == 5
+
+
+def test_evidence_map_volatility_known_series():
+    # [100, 300]: mean 200, population stdev 100 -> 50.0 %
+    s = evidence_map(four_weeks([100, 300]), [])["summary"]
+    assert s["volatility"]["value"] == 50.0
+    assert s["volatility"]["unit"] == "percent" and s["volatility"]["provenance"] == "inferred"
+    assert evidence_map(four_weeks([100]), [])["summary"]["volatility"] is None  # one week
+    assert evidence_map(four_weeks([0, 0]), [])["summary"]["volatility"] is None  # mean 0
+
+
+def test_evidence_map_obligations():
+    txs = four_weeks([100] * 10)
+    assert evidence_map(txs, [])["summary"]["obligations"] is None
+    txs += [tx(MON + timedelta(21), 1200, category="loan_repayment", direction="out", row=50)]
+    ob = evidence_map(txs, [])["summary"]["obligations"]
+    assert ob["value"] == 150 and ob["provenance"] == "observed" and ob["unit"] == "BDT"
+    assert [r["rowIndex"] for r in ob["refs"]] == [50]
+
+
+def test_evidence_map_empty():
+    em = evidence_map([], [])
+    assert em["date_from"] is None and em["date_to"] is None and em["weeks_of_records"] == 0
+    assert em["weekly"] == [] and em["monthly"] == [] and em["lean_threshold"] is None
+    assert em["summary"] == {"avg_weekly_income": None, "volatility": None, "lean_weeks": None,
+                             "obligations": None}
+    assert em["coverage"] is None
+
+
+def test_evidence_map_monthly_fully_covered_months_only():
+    txs = anchor(date(2026, 6, 20), date(2026, 8, 31)) + [
+        tx(date(2026, 6, 25), 900, row=1),  # June starts before the range: excluded
+        tx(date(2026, 7, 1), 100, row=2), tx(date(2026, 7, 31), 50, row=3),
+        tx(date(2026, 7, 10), 20, category="household_expense", direction="out", row=4),
+        tx(date(2026, 8, 5), 10, row=5),
+    ]
+    monthly = evidence_map(txs, [])["monthly"]
+    assert [m["month_start"] for m in monthly] == [date(2026, 7, 1), date(2026, 8, 1)]  # Aug 31 is the last day
+    jul = monthly[0]
+    assert (jul["inflow"]["value"], jul["outflow"]["value"], jul["net"]["value"]) == (150, 20, 130)
+    assert [r["rowIndex"] for r in jul["inflow"]["refs"]] == [2, 3]
+    assert "lean" not in jul
+    assert [m["month_start"] for m in evidence_map(anchor(date(2026, 6, 20), date(2026, 8, 30)), [])["monthly"]] == [
+        date(2026, 7, 1)]  # Aug 30 < Aug 31
+
+
+def test_evidence_map_coverage_shares():
+    txs = four_weeks([1000, 1000])  # observed average 1000 / week
+    # 5200 monthly -> round(5200 * 12 / 52) = 1200 / week declared
+    em = evidence_map(txs, [decl("other_income", 5200), decl("household_expense", 999, i=2)])
+    assert em["coverage"] == {"observed": round(1000 / 2200, 3), "declared": round(1200 / 2200, 3)}
+    assert evidence_map(txs, [])["coverage"] == {"observed": 1.0, "declared": 0.0}
+    assert evidence_map(four_weeks([0, 0]), [])["coverage"] is None
