@@ -2,41 +2,50 @@
 // Evidence: StatementPageViewer, LedgerPhotoViewer, EvidenceDrawer, ReconcileMatch.
 import * as React from 'react';
 import { ChevronUp, ChevronDown, RotateCw, X, FileText, NotebookPen, UserRound, Cpu, Pencil, Check, ArrowLeftRight, Undo2, Landmark } from 'lucide-react';
-import { cx, formatBDT, formatDate, Lang, mask, Masked, Provenance, usePrivacy, useLang } from './util';
+import { cx, formatBDT, formatDate, formatUnit, Lang, mask, Masked, Provenance, usePrivacy, useLang } from './util';
 import { Button, ProvenanceTag, SegmentedControl } from './core';
-import type { LedgerEntry, StatementRow } from './fixtures';
+import { Banner } from './feedback';
+import { statementPage as syntheticPage, type LedgerEntry, type StatementRow } from './fixtures';
+import { useStatementPage } from '@/lib/data/hooks';
+import { dataSource } from '@/lib/data/source';
+import type { Declaration, SourceRef, TracedValue } from '@/lib/data/types';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 // ---------------- StatementPageViewer ----------------
 export interface StatementPageData {
   documentId: string; page: number; widthPt: number; heightPt: number;
-  holder: string; wallet: string; period: string; opening: number;
-  rows: StatementRow[]; piiBoxes: [number, number, number, number][];
+  piiBoxes: [number, number, number, number][];
+  /** Only the synthetic drawing needs these; without an image they come from the fixture page. */
+  holder?: string; wallet?: string; period?: string; opening?: number; rows?: StatementRow[];
 }
 export interface StatementPageViewerProps {
   page: StatementPageData;
-  /** Row indexes to box, numbered 1, 2, 3 in this order (matches the drawer's source list). */
-  highlights: number[];
+  /** Row indexes into `page.rows` to box, numbered 1, 2, 3 in this order (matches the drawer's source list). */
+  highlights?: number[];
+  /** Boxes in PDF points (x0, top, x1, bottom) to draw instead of the `highlights` rows. */
+  boxes?: [number, number, number, number][];
   /** Height of the scrollable stage in px. */
   height?: number;
   /** Server-rendered page image. When absent the synthetic page is drawn from `page.rows`. */
   imageUrl?: string;
 }
 /** A statement page with the contributing rows boxed. Boxes are positioned in percentages of the page, so they stay aligned at any zoom. */
-export function StatementPageViewer({ page, highlights, height = 420, imageUrl }: StatementPageViewerProps) {
+export function StatementPageViewer({ page, highlights = [], boxes, height = 420, imageUrl }: StatementPageViewerProps) {
   const { enabled: privacy } = usePrivacy();
   const [zoom, setZoom] = React.useState<'fit' | '100' | '200'>('fit');
   const [active, setActive] = React.useState(0);
   const stage = React.useRef<HTMLDivElement>(null);
-  const boxes = React.useRef<Array<HTMLDivElement | null>>([]);
+  const boxEls = React.useRef<Array<HTMLDivElement | null>>([]);
+  const drawn = { ...syntheticPage, ...page };
+  const rects = boxes ?? highlights.map((ri) => drawn.rows[ri].bbox);
   const scale = zoom === 'fit' ? null : zoom === '100' ? 1.333 : 2.666; // 1pt = 1.333px at 96dpi
   React.useEffect(() => {
-    const el = boxes.current[active];
+    const el = boxEls.current[active];
     const st = stage.current;
     if (el && st) st.scrollTo({ top: el.offsetTop - st.clientHeight / 3, left: zoom === 'fit' ? 0 : el.offsetLeft - 24, behavior: 'smooth' });
   }, [active, zoom]);
-  const n = highlights.length;
+  const n = rects.length;
   return (
     <div className="cl-viewer">
       <div className="cl-viewer__bar">
@@ -50,11 +59,10 @@ export function StatementPageViewer({ page, highlights, height = 420, imageUrl }
       </div>
       <div className="cl-viewer__stage" ref={stage} style={{ height }}>
         <div className="cl-page" style={{ width: scale ? page.widthPt * scale : '100%', aspectRatio: `${page.widthPt} / ${page.heightPt}` }}>
-          {imageUrl ? <img src={imageUrl} alt={`Statement page ${page.page}`} /> : <SyntheticStatement page={page} />}
-          {highlights.map((ri, i) => {
-            const [x0, top, x1, bottom] = page.rows[ri].bbox;
+          {imageUrl ? <img src={imageUrl} alt={`Statement page ${page.page}`} /> : <SyntheticStatement page={drawn} />}
+          {rects.map(([x0, top, x1, bottom], i) => {
             return (
-              <div key={ri} ref={(el) => { boxes.current[i] = el; }} className={cx('cl-hl', i === active && 'is-active')}
+              <div key={i} ref={(el) => { boxEls.current[i] = el; }} className={cx('cl-hl', i === active && 'is-active')}
                 style={{ left: pct(x0, page.widthPt), top: pct(top, page.heightPt), width: pct(x1 - x0, page.widthPt), height: pct(bottom - top, page.heightPt) }}>
                 <span className="cl-hl__n">{i + 1}</span>
               </div>
@@ -70,7 +78,7 @@ export function StatementPageViewer({ page, highlights, height = 420, imageUrl }
 }
 
 /** Draws the synthetic statement in PDF points so the row boxes line up exactly. Always labelled synthetic. */
-export function SyntheticStatement({ page }: { page: StatementPageData }) {
+export function SyntheticStatement({ page }: { page: Required<StatementPageData> }) {
   const money = (v?: number) => (v == null ? '' : v.toLocaleString('en-IN'));
   return (
     <svg viewBox={`0 0 ${page.widthPt} ${page.heightPt}`} className="cl-statement" role="img" aria-label="Synthetic mobile wallet statement page">
@@ -184,6 +192,8 @@ export interface EvidenceDrawerProps {
   onClose?: () => void;
   label: string;
   value: number;
+  /** Unit of `value`; BDT unless the figure is weeks, percent or a count. */
+  unit?: TracedValue['unit'];
   provenance: Provenance;
   provenanceSource?: string;
   sources: EvidenceSource[];
@@ -196,7 +206,7 @@ export interface EvidenceDrawerProps {
 const SRC_ICON: Record<EvidenceSourceKind, React.ComponentType<any>> = { statement_row: FileText, ledger_entry: NotebookPen, declaration: UserRound, policy: Landmark, model: Cpu, correction: Pencil };
 const SRC_GROUP: Record<EvidenceSourceKind, string> = { statement_row: 'Statement rows', ledger_entry: 'Ledger entries', declaration: 'Declarations', policy: 'Lender policy', model: 'Model output', correction: 'Corrections' };
 /** Side sheet listing every source behind a figure, grouped by kind, with the viewer for the selected one. */
-export function EvidenceDrawer({ open = true, onClose, label, value, provenance, provenanceSource, sources, children, inline, height }: EvidenceDrawerProps) {
+export function EvidenceDrawer({ open = true, onClose, label, value, unit = 'BDT', provenance, provenanceSource, sources, children, inline, height }: EvidenceDrawerProps) {
   const close = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     if (!open || inline) return;
@@ -212,7 +222,7 @@ export function EvidenceDrawer({ open = true, onClose, label, value, provenance,
       <header className="cl-drawer__head">
         <div>
           <div className="cl-drawer__label">{label}</div>
-          <div className="cl-drawer__value">{formatBDT(value)}</div>
+          <div className="cl-drawer__value">{formatUnit(value, unit)}</div>
           <ProvenanceTag kind={provenance} source={provenanceSource} />
         </div>
         <button ref={close} type="button" className="cl-close" onClick={onClose} aria-label="Close evidence"><X size={16} strokeWidth={2.4} /></button>
@@ -238,6 +248,64 @@ export function EvidenceDrawer({ open = true, onClose, label, value, provenance,
         {children && <div className="cl-drawer__viewer">{children}</div>}
       </div>
     </aside>
+  );
+}
+
+const DECL_KIND: Record<Declaration['kind'], string> = {
+  household_expense: 'Household expenses',
+  business_expense: 'Business expenses',
+  obligation: 'Existing loan',
+  other_income: 'Other household income',
+};
+/** One drawer source per ref. `idPrefix` keeps ids unique when several figures share a screen. */
+export function refsToSources(refs: SourceRef[], idPrefix: string, declarations: Declaration[]): EvidenceSource[] {
+  return refs.map((r, i): EvidenceSource => {
+    const id = `${idPrefix}-${i}`;
+    switch (r.kind) {
+      case 'statement_row':
+        return { id, kind: 'statement_row', title: 'bKash statement row', meta: `Statement p.${r.page} · row ${r.rowIndex + 1}` };
+      case 'declaration': {
+        const d = declarations.find((x) => x.id === r.declarationId);
+        const kind = d && (d.kind === 'obligation' && d.lender ? `Existing loan (${d.lender})` : DECL_KIND[d.kind]);
+        return {
+          id, kind: 'declaration',
+          title: d ? `${kind}, ${formatBDT(d.amount)} ${d.frequency}` : 'Declaration',
+          meta: `Declared by ${r.declaredBy} · ${formatDate(r.declaredAt)}`,
+        };
+      }
+      case 'model':
+        return { id, kind: 'model', title: `${r.modelId} ${r.version}${r.quantile ? ' · ' + r.quantile.toUpperCase() : ''}`, meta: r.assumptions.join('; ') };
+      default:
+        return { id, kind: 'ledger_entry', title: 'Ledger entry', meta: 'Declared in the paper ledger' };
+    }
+  });
+}
+
+/**
+ * The statement page behind a figure: the page of the first statement-row ref, with that page's rows boxed.
+ * Privacy mode asks for the masked image; with it off the raw page is shown. Several pages get a switcher.
+ */
+export function EvidenceStatement({ refs, height = 460 }: { refs: SourceRef[]; height?: number }) {
+  const { enabled: privacy } = usePrivacy();
+  const lang = useLang();
+  const rows = refs.filter((r) => r.kind === 'statement_row');
+  const pages = [...new Set(rows.map((r) => `${r.documentId}#${r.page}`))];
+  const [chosen, setChosen] = React.useState(pages[0]);
+  const key = pages.includes(chosen) ? chosen : pages[0];
+  const cur = rows.find((r) => `${r.documentId}#${r.page}` === key);
+  const q = useStatementPage(cur?.documentId, cur?.page);
+  if (!cur) return null;
+  const mine = rows.filter((r) => `${r.documentId}#${r.page}` === key);
+  return (
+    <>
+      {pages.length > 1 && (
+        <SegmentedControl size="sm" label={lang === 'bn' ? 'পৃষ্ঠা' : 'Page'} value={key} onChange={setChosen}
+          options={pages.map((p) => ({ value: p, label: `p.${p.split('#')[1]}` }))} />
+      )}
+      {q.isPending ? <span className="cl-skeleton" role="status" aria-busy="true" />
+        : q.error ? <Banner tone="critical" title={lang === 'bn' ? 'পৃষ্ঠা লোড করা যায়নি' : "Couldn't load the statement page"}>{q.error.message}</Banner>
+        : <StatementPageViewer key={key} page={q.data} boxes={mine.map((r) => r.bbox)} imageUrl={dataSource.pageImageUrl(q.data, privacy)} height={height} />}
+    </>
   );
 }
 

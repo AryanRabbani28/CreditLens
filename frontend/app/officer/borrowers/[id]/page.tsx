@@ -1,13 +1,11 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
-import { Upload, Activity, GitMerge, ChartLine, CalendarRange, Gavel, Bell } from 'lucide-react';
+import { Upload, FileUp, Activity, GitMerge, ChartLine, CalendarRange, Gavel, Bell } from 'lucide-react';
 import { formatDate, Masked, useLang } from '@/components/creditlens/util';
 import { Button, StatusChip } from '@/components/creditlens/core';
-import { GroupedList, StatTile, TracedFigure } from '@/components/creditlens/data';
-import { Banner } from '@/components/creditlens/feedback';
-import { useBorrower } from '@/lib/data/hooks';
-import { existingInstalment, rina, summary } from '@/components/creditlens/fixtures';
-import { RinaOnlyEmpty } from '@/components/app/RinaOnly';
+import { GroupedList, SummaryTiles } from '@/components/creditlens/data';
+import { Banner, EmptyState } from '@/components/creditlens/feedback';
+import { useBorrower, useEvidenceMap } from '@/lib/data/hooks';
 import { useDemo } from '@/components/app/Providers';
 
 const TABS = [
@@ -26,6 +24,7 @@ export default function Overview() {
   const { newWeekUploaded } = useDemo();
   const lang = useLang();
   const { data: b, error, isPending, refetch } = useBorrower(id);
+  const map = useEvidenceMap(id);
   if (isPending) return <span className="cl-skeleton" role="status" aria-busy="true" />;
   if (error || !b) {
     return (
@@ -44,17 +43,19 @@ export default function Overview() {
         </div>
         <StatusChip status={id === 'rina' && newWeekUploaded ? 'alert' : b.status} />
       </div>
-      {id !== 'rina' ? <RinaOnlyEmpty /> : (
-        <>
-          <div className="cl-grid cl-grid--4">
-            <StatTile label="Reconciled income, last week" figure={<TracedFigure value={summary.reconciledLastWeek} provenance="inferred" label="Reconciled income, week of 30 Nov" size="xl" onOpen={() => router.push('/officer/borrowers/rina/evidence')} />} caption="Statement + ledger, duplicate removed" />
-            <StatTile label="Average weekly income" figure={<TracedFigure value={summary.avgWeeklyIncome} provenance="observed" label="Average weekly income" size="xl" onOpen={() => router.push('/officer/borrowers/rina/evidence')} />} caption={`Volatility ${summary.volatility}%`} />
-            <StatTile label="Lean weeks" figure={<TracedFigure value={summary.leanWeeks} unit="weeks" provenance="observed" label="Lean weeks in 16" size="xl" />} caption={`of ${rina.weeksOfRecords} · below BDT 11,000`} />
-            <StatTile label="Existing instalment" figure={<TracedFigure value={existingInstalment} provenance="observed" label="Existing weekly instalment" size="xl" onOpen={() => router.push('/officer/borrowers/rina/evidence')} />} caption="Weekly · NGO loan" />
-          </div>
-          <GroupedList sections={[{ id: 'tabs', header: 'Go to', rows: TABS.map((t) => { const I = t.icon; return { id: t.id, title: t.title, subtitle: t.sub, leading: <I size={18} strokeWidth={1.75} />, accessory: 'chevron' as const, onClick: () => router.push(`/officer/borrowers/rina/${t.id}`) }; }) }]} />
-        </>
-      )}
+      {map.isPending ? <span className="cl-skeleton" role="status" aria-busy="true" />
+        : map.error ? (
+          <Banner tone="critical" title={lang === 'bn' ? 'প্রমাণের সারাংশ লোড করা যায়নি' : "Couldn't load the evidence summary"}
+            action={<Button onClick={() => map.refetch()}>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Try again'}</Button>}>
+            {map.error.message}
+          </Banner>
+        ) : map.data.dateFrom === null ? (
+          <EmptyState icon={FileUp} title={lang === 'bn' ? 'এখনও কোনো স্টেটমেন্ট আপলোড করা হয়নি' : 'No statement uploaded yet'}
+            action={<Button variant="filled" onClick={() => router.push(`/officer/borrowers/${id}/intake`)}>{lang === 'bn' ? 'ইনটেকে যান' : 'Go to intake'}</Button>}>
+            {lang === 'bn' ? 'আয়ের সারাংশ দেখতে একটি বিকাশ স্টেটমেন্ট আপলোড করুন।' : 'Upload a bKash statement to see the income summary.'}
+          </EmptyState>
+        ) : <SummaryTiles map={map.data} onOpen={() => router.push(`/officer/borrowers/${id}/evidence`)} />}
+      <GroupedList sections={[{ id: 'tabs', header: 'Go to', rows: TABS.map((t) => { const I = t.icon; return { id: t.id, title: t.title, subtitle: t.sub, leading: <I size={18} strokeWidth={1.75} />, accessory: 'chevron' as const, onClick: () => router.push(`/officer/borrowers/${id}/${t.id}`) }; }) }]} />
     </>
   );
 }

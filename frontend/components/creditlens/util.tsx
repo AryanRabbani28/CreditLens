@@ -25,6 +25,14 @@ export function formatBDT(n: number, opts: { lang?: Lang; sign?: boolean; unit?:
   return lang === 'bn' ? `${pre}৳${body}` : `${pre}BDT ${body}`;
 }
 
+/** A TracedValue's number in its unit: BDT, weeks, percent or a plain count. */
+export function formatUnit(n: number, unit: 'BDT' | 'weeks' | 'percent' | 'count', lang: Lang = 'en', sign = false): string {
+  if (unit === 'BDT') return formatBDT(n, { lang, sign });
+  if (unit === 'percent') return `${formatNumber(n, lang)}%`;
+  if (unit === 'weeks') return `${formatNumber(n, lang)} ${lang === 'bn' ? 'সপ্তাহ' : n === 1 ? 'week' : 'weeks'}`;
+  return formatNumber(n, lang);
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const df = {
   bn: new Intl.DateTimeFormat('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' }),

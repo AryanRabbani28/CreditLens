@@ -1,6 +1,6 @@
 import type {
   Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Declaration, DeclarationInput, DocumentSummary,
-  ForecastResponse, GivenBy, PolicyInput, PolicySettings,
+  EvidenceMap, ForecastResponse, GivenBy, PolicyInput, PolicySettings, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
 import { mockSource } from './mock';
@@ -20,6 +20,13 @@ export interface DataSource {
   giveConsent(id: string, scope: ConsentScope, givenBy: GivenBy): Promise<ConsentRecord>;
   /** The password is used for this call only; implementations must not log or keep it. */
   uploadStatement(id: string, file: File, password?: string): Promise<DocumentSummary>;
+  listTransactions(id: string): Promise<Transaction[]>;
+  /** Appends a correction; the original category is kept. */
+  recategorise(txId: string, category: string, note?: string): Promise<Transaction>;
+  getStatementPage(docId: string, n: number): Promise<StatementPage>;
+  getEvidenceMap(id: string): Promise<EvidenceMap>;
+  /** Image for <img src>. `masked: false` is the raw page and must never be used in privacy mode. undefined = draw the synthetic page. */
+  pageImageUrl(page: StatementPage, masked: boolean): string | undefined;
 }
 
 export const dataSource: DataSource = process.env.NEXT_PUBLIC_DATA_SOURCE === 'http' ? httpSource : mockSource;

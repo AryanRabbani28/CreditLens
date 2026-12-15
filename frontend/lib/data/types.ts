@@ -38,14 +38,19 @@ export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
 export const ProvenanceSchema = z.enum(['observed', 'declared', 'inferred', 'forecast']);
 export type Provenance = z.infer<typeof ProvenanceSchema>;
 
+const BboxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()]);
+export const StatementRowRefSchema = z.looseObject({
+  kind: z.literal('statement_row'),
+  documentId: z.string(),
+  page: z.number(),
+  rowIndex: z.number(),
+  bbox: BboxSchema, // PDF points, top-left origin
+});
+
+export type StatementRowRef = z.infer<typeof StatementRowRefSchema>;
+
 export const SourceRefSchema = z.discriminatedUnion('kind', [
-  z.looseObject({
-    kind: z.literal('statement_row'),
-    documentId: z.string(),
-    page: z.number(),
-    rowIndex: z.number(),
-    bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
-  }),
+  StatementRowRefSchema,
   z.looseObject({
     kind: z.literal('ledger_entry'),
     photoId: z.string(),
@@ -69,14 +74,77 @@ export const SourceRefSchema = z.discriminatedUnion('kind', [
 ]);
 export type SourceRef = z.infer<typeof SourceRefSchema>;
 
+export const CorrectionSchema = z.looseObject({ from: z.string(), to: z.string(), by: z.string(), at: z.string(), note: z.string().optional() });
+export type Correction = z.infer<typeof CorrectionSchema>;
+
 export const TracedValueSchema = z.looseObject({
   value: z.number(),
   unit: z.enum(['BDT', 'weeks', 'percent', 'count']),
   provenance: ProvenanceSchema,
   refs: z.array(SourceRefSchema),
-  corrections: z.array(z.looseObject({ from: z.string(), to: z.string(), by: z.string(), at: z.string(), note: z.string().optional() })).optional(),
+  corrections: z.array(CorrectionSchema).optional(),
 });
 export type TracedValue = z.infer<typeof TracedValueSchema>;
+
+export const TransactionSchema = z.looseObject({
+  id: z.string(),
+  date: z.string(),
+  description: z.string(),
+  amount: z.number(),
+  direction: z.enum(['in', 'out']),
+  category: z.string(), // effective: the latest correction, else the original
+  categoryConfidence: z.number().nullable(),
+  categoryReason: z.string().nullable(),
+  provenance: ProvenanceSchema,
+  source: StatementRowRefSchema,
+  flags: z.array(z.string()),
+  corrections: z.array(CorrectionSchema), // oldest first
+});
+export type Transaction = z.infer<typeof TransactionSchema>;
+
+export const StatementPageSchema = z.looseObject({
+  documentId: z.string(),
+  page: z.number(),
+  imageUrl: z.string(), // relative to the API base
+  widthPt: z.number(),
+  heightPt: z.number(),
+  piiBoxes: z.array(BboxSchema),
+});
+export type StatementPage = z.infer<typeof StatementPageSchema>;
+
+export const WeeklyPointSchema = z.looseObject({
+  weekStart: z.string(),
+  inflow: TracedValueSchema,
+  outflow: TracedValueSchema,
+  net: TracedValueSchema,
+  lean: z.boolean(),
+});
+export type WeeklyPoint = z.infer<typeof WeeklyPointSchema>;
+
+export const MonthlyPointSchema = z.looseObject({
+  monthStart: z.string(),
+  inflow: TracedValueSchema,
+  outflow: TracedValueSchema,
+  net: TracedValueSchema,
+});
+export type MonthlyPoint = z.infer<typeof MonthlyPointSchema>;
+
+export const EvidenceMapSchema = z.looseObject({
+  dateFrom: z.string().nullable(),
+  dateTo: z.string().nullable(),
+  weeksOfRecords: z.number(),
+  leanThreshold: z.number().nullable(),
+  coverage: z.looseObject({ observed: z.number(), declared: z.number() }).nullable(),
+  weekly: z.array(WeeklyPointSchema),
+  monthly: z.array(MonthlyPointSchema),
+  summary: z.looseObject({
+    avgWeeklyIncome: TracedValueSchema.nullable(),
+    volatility: TracedValueSchema.nullable(),
+    leanWeeks: TracedValueSchema.nullable(),
+    obligations: TracedValueSchema.nullable(),
+  }),
+});
+export type EvidenceMap = z.infer<typeof EvidenceMapSchema>;
 
 export const ForecastPointSchema = z.looseObject({
   weekStart: z.string(),

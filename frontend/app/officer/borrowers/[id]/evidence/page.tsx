@@ -1,90 +1,187 @@
 'use client';
 import * as React from 'react';
-import { formatDate, type Provenance, T } from '@/components/creditlens/util';
-import { ProvenanceTag, SegmentedControl, StatusChip } from '@/components/creditlens/core';
-import { CoverageBar, StatTile, TracedFigure, TransactionTable } from '@/components/creditlens/data';
-import { CashFlowChart } from '@/components/creditlens/charts';
-import { EvidenceDrawer, LedgerPhotoViewer, StatementPageViewer, type EvidenceSource } from '@/components/creditlens/evidence';
-import { existingInstalment, ledger, rina, statementPage, summary, transactions, weekly } from '@/components/creditlens/fixtures';
+import { useParams, useRouter } from 'next/navigation';
+import { FileUp } from 'lucide-react';
+import { formatDate, Masked, T, useLang, type Lang } from '@/components/creditlens/util';
+import { Button, SegmentedControl, StatusChip, TextField } from '@/components/creditlens/core';
+import { CATEGORY_LABEL, categoryLabel, CoverageBar, StatTile, SummaryTiles, TracedFigure, TransactionTable } from '@/components/creditlens/data';
+import { CashFlowChart, type CashFlowPoint } from '@/components/creditlens/charts';
+import { EvidenceDrawer, EvidenceStatement, refsToSources, type EvidenceSource } from '@/components/creditlens/evidence';
+import { Banner, EmptyState } from '@/components/creditlens/feedback';
 import { Card } from '@/components/creditlens/screens/shared';
-import { RinaGate } from '@/components/app/RinaOnly';
+import { SelectField } from '@/components/app/SelectField';
 import { useDemo } from '@/components/app/Providers';
-import { rowSrc } from '@/lib/mock';
+import { useBorrower, useDeclarations, useEvidenceMap, useRecategorise, useTransactions } from '@/lib/data/hooks';
+import { ApiError } from '@/lib/data/source';
+import type { EvidenceMap, TracedValue, Transaction } from '@/lib/data/types';
 
-type Key = 'digital' | 'ledger' | 'reconciled' | 'instalment' | 'row';
-const monthly = [
-  { weekStart: '2026-08-01', label: 'Aug', inflow: 42900, outflow: 30600, lean: false },
-  { weekStart: '2026-09-01', label: 'Sep', inflow: 47600, outflow: 37100, lean: true },
-  { weekStart: '2026-10-01', label: 'Oct', inflow: 53100, outflow: 39700, lean: false },
-  { weekStart: '2026-11-01', label: 'Nov', inflow: 69350, outflow: 50500, lean: false },
-];
-const DRAWERS: Record<Key, { label: string; value: number; provenance: Provenance; src: string; sources: EvidenceSource[]; view: 'statement' | 'ledger'; rows?: number[] }> = {
-  digital: { label: 'Digital income · week of 30 Nov', value: 6350, provenance: 'observed', src: 'bKash statement', view: 'statement', rows: [0, 1, 5], sources: [rowSrc(0, 1), rowSrc(1, 2), rowSrc(5, 3), { id: 'c1', kind: 'correction', title: 'Row 1 recategorised: Transfer in → Business income', meta: 'Officer Tania · 4 Dec 2026' }] },
-  ledger: { label: 'Ledger income · week of 30 Nov', value: 5000, provenance: 'declared', src: 'paper ledger', view: 'ledger', sources: ledger.entries.filter((e) => e.type === 'income').map((e) => ({ id: e.id, n: e.n, kind: 'ledger_entry' as const, title: e.note, meta: `Photo 1 · entry ${e.n} · ${formatDate(e.date, { short: true })}`, amount: e.amount })) },
-  reconciled: { label: 'Reconciled income · week of 30 Nov', value: 9850, provenance: 'inferred', src: 'statement + ledger', view: 'statement', rows: [0, 1, 5], sources: [rowSrc(0, 1), rowSrc(1, 2), rowSrc(5, 3), { id: 'led', kind: 'ledger_entry', title: '5 ledger entries (photo 1)', meta: 'Declared · BDT 5,000', amount: 5000 }, { id: 'dup', kind: 'correction', title: 'Confirmed duplicate removed', meta: 'Row 2 = ledger entry 2 · Officer Tania', amount: -1500 }] },
-  instalment: { label: 'Existing instalment', value: 1500, provenance: 'observed', src: 'bKash statement', view: 'statement', rows: [3], sources: [rowSrc(3, 1), { id: 'd1', kind: 'declaration', title: 'NGO loan, BDT 1,500 weekly, 18 weeks left', meta: 'Declared by borrower · 2 Dec 2026' }] },
-  row: { label: 'Transaction', value: 0, provenance: 'observed', src: 'bKash statement', view: 'statement', rows: [0], sources: [] },
+const withdrawn = (e: unknown) => e instanceof ApiError && e.code === 'CONSENT_WITHDRAWN';
+const errorText = (e: unknown) => (e instanceof Error ? e.message : '');
+const monthName = (iso: string, lang: Lang) => {
+  const [y, m] = iso.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { month: 'short' });
 };
 
-function Evidence() {
-  const { newWeekUploaded } = useDemo();
+/** Appends a correction to one transaction; the original category is kept and shown in the drawer. */
+function RecategoriseForm({ tx, borrowerId }: { tx: Transaction; borrowerId: string }) {
+  const lang = useLang();
+  const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
+  const [category, setCategory] = React.useState(tx.category);
+  const [note, setNote] = React.useState('');
+  const save = useRecategorise(borrowerId);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save.mutate({ txId: tx.id, category, note: note.trim() || undefined }, { onSuccess: () => setNote('') });
+  };
+  return (
+    <form className="app-form" onSubmit={submit}>
+      <h3 className="cl-section-label">{t('Correct the category', 'ধরন সংশোধন করুন')}</h3>
+      <SelectField label={t('Category', 'ধরন')} value={category} disabled={save.isPending} onChange={(e) => setCategory(e.target.value)}>
+        {Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v[lang]}</option>)}
+      </SelectField>
+      <TextField label={t('Note (optional)', 'নোট (ঐচ্ছিক)')} maxLength={500} value={note} disabled={save.isPending} onChange={(e) => setNote(e.target.value)} />
+      <div>
+        <Button type="submit" variant="filled" disabled={save.isPending || category === tx.category}>
+          {save.isPending ? t('Saving…', 'সংরক্ষণ হচ্ছে…') : t('Save correction', 'সংশোধন সংরক্ষণ করুন')}
+        </Button>
+      </div>
+      {save.error && (
+        <Banner tone="critical" title={withdrawn(save.error) ? t('Statement consent was withdrawn', 'স্টেটমেন্টের সম্মতি প্রত্যাহার করা হয়েছে') : t("Couldn't save the correction", 'সংশোধন সংরক্ষণ করা যায়নি')}>
+          {errorText(save.error)}
+        </Banner>
+      )}
+    </form>
+  );
+}
+
+interface Open { key: string; label: string; tv: TracedValue; txId?: string }
+
+function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transaction[] }) {
+  const lang = useLang();
+  const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
+  const decl = useDeclarations(id);
   const [period, setPeriod] = React.useState<'weekly' | 'monthly'>('weekly');
-  const [key, setKey] = React.useState<Key | null>(null);
-  const [txRow, setTxRow] = React.useState<{ id: string; row: number; amount: number; desc: string } | null>(null);
-  const d = key === 'row' && txRow
-    ? { ...DRAWERS.row, label: txRow.desc, value: txRow.amount, rows: [txRow.row], sources: [rowSrc(txRow.row, 1)] }
-    : key ? DRAWERS[key] : null;
-  const open = (k: Key) => { setKey(k); setTxRow(null); };
+  const [open, setOpen] = React.useState<Open | null>(null);
+  const tx = open?.txId ? txs.find((x) => x.id === open.txId) : undefined;
+
+  const rows = period === 'weekly' ? map.weekly : map.monthly;
+  const points: CashFlowPoint[] = period === 'weekly'
+    ? map.weekly.map((w) => ({ weekStart: w.weekStart, inflow: w.inflow.value, outflow: w.outflow.value, lean: w.lean }))
+    : map.monthly.map((x) => ({ weekStart: x.monthStart, label: monthName(x.monthStart, lang), inflow: x.inflow.value, outflow: x.outflow.value, lean: false }));
+  const selected = open ? points.findIndex((p) => `${period}:${p.weekStart}` === open.key) : -1;
+  const selectPoint = (p: CashFlowPoint, i: number) => {
+    const when = period === 'weekly' ? t(`week of ${formatDate(p.weekStart, { lang, short: true })}`, `${formatDate(p.weekStart, { lang, short: true })} সপ্তাহ`) : p.label;
+    setOpen({ key: `${period}:${p.weekStart}`, label: `${t('Inflow', 'আয়')} · ${when}`, tv: rows[i].inflow });
+  };
+  const openTv = (key: string, label: string, tv: TracedValue) => setOpen({ key, label, tv });
+  const openTx = (r: Transaction) => setOpen({
+    key: `tx:${r.id}`, txId: r.id, label: `${t('Transaction', 'লেনদেন')} · ${formatDate(r.date, { lang, short: true })}`,
+    tv: { value: r.direction === 'in' ? r.amount : -r.amount, unit: 'BDT', provenance: r.provenance, refs: [r.source] },
+  });
+
+  let sources: EvidenceSource[] = [];
+  if (open) {
+    // for one transaction the row is named by its description (the drawer masks titles in privacy mode)
+    sources = refsToSources(open.tv.refs, open.key, decl.data ?? []).map((s) => (tx && s.kind === 'statement_row' ? { ...s, title: tx.description } : s));
+    (tx?.corrections ?? []).forEach((c, i) => sources.push({
+      id: `${open.key}-c${i}`, kind: 'correction',
+      title: `${categoryLabel(c.from, lang)} → ${categoryLabel(c.to, lang)}${c.note ? ` · ${c.note}` : ''}`,
+      meta: `${c.by} · ${formatDate(c.at, { lang })}`,
+    }));
+  }
+  const hasRows = !!open?.tv.refs.some((r) => r.kind === 'statement_row');
+  const range = map.dateFrom && map.dateTo ? `${formatDate(map.dateFrom, { lang, short: true })} – ${formatDate(map.dateTo, { lang })}` : '—';
+  const weeksLabel = t('Weeks of records', 'তথ্যের সপ্তাহ');
+
   return (
     <>
-      {d && (
-        <EvidenceDrawer label={d.label} value={d.value} provenance={d.provenance} provenanceSource={d.src} sources={d.sources} onClose={() => setKey(null)}>
-          {d.view === 'statement'
-            ? <StatementPageViewer key={(d.rows ?? []).join()} page={statementPage} highlights={d.rows ?? []} height={460} />
-            : <LedgerPhotoViewer entries={ledger.entries} activeId="l2" height={460} />}
+      {open && (
+        <EvidenceDrawer onClose={() => setOpen(null)} label={open.label} value={open.tv.value} unit={open.tv.unit} provenance={open.tv.provenance}
+          provenanceSource={hasRows ? t('bKash statement', 'বিকাশ স্টেটমেন্ট') : undefined} sources={sources}>
+          {(tx || hasRows) && (
+            <>
+              {tx && <RecategoriseForm key={tx.id} tx={tx} borrowerId={id} />}
+              {hasRows && <EvidenceStatement key={open.key} refs={open.tv.refs} height={460} />}
+            </>
+          )}
         </EvidenceDrawer>
       )}
-      <div className="cl-pagehead">
-        <div>
-          <h1 className="large-title"><T>Evidence Map</T></h1>
-          <p className="cl-pagehead__sub">Updated {formatDate(rina.lastUpdated)} · 16 weeks of bKash statements and ledger photos</p>
-        </div>
-        <StatusChip status={newWeekUploaded ? 'alert' : 'watch'} />
-      </div>
 
-      <Card title="Coverage" subtitle="How much of weekly income the records actually show">
-        <CoverageBar {...rina.coverage} from={rina.dataRange.from} to={rina.dataRange.to} weeks={rina.weeksOfRecords} />
+      {map.coverage && map.dateFrom && map.dateTo && (
+        <Card title="Coverage" subtitle={t('How much of weekly income the records actually show', 'সাপ্তাহিক আয়ের কতটা রেকর্ডে দেখা যায়')}>
+          <CoverageBar {...map.coverage} from={map.dateFrom} to={map.dateTo} weeks={map.weeksOfRecords} />
+        </Card>
+      )}
+
+      {/* ponytail: the reconciled-income tile and the "Week of 30 Nov" reconciliation card return with the reconciliation and ledger slices. */}
+      <SummaryTiles map={map} onOpen={openTv} activeKey={open?.key}>
+        <StatTile label={weeksLabel}
+          figure={<TracedFigure value={map.weeksOfRecords} unit="weeks" provenance="observed" label={weeksLabel} size="xl" active={open?.key === 'weeks'}
+            onOpen={() => openTv('weeks', weeksLabel, { value: map.weeksOfRecords, unit: 'weeks', provenance: 'observed', refs: txs.map((x) => x.source) })} />}
+          caption={range} />
+      </SummaryTiles>
+
+      <Card title="Weekly cash flow" subtitle={t('Inflows above the line, outflows below. Shaded weeks are lean.', 'আয় রেখার উপরে, খরচ নিচে। ছায়াযুক্ত সপ্তাহগুলো কম আয়ের।')}
+        actions={<SegmentedControl size="sm" label={t('Period', 'সময়কাল')} value={period} onChange={setPeriod}
+          options={[{ value: 'weekly', label: t('Weekly', 'সাপ্তাহিক') }, { value: 'monthly', label: t('Monthly', 'মাসিক') }]} />}>
+        {points.length > 0
+          ? <CashFlowChart data={points} obligations={period === 'weekly' ? map.summary.obligations?.value : undefined} height={280}
+              onSelect={selectPoint} selectedIndex={selected >= 0 ? selected : undefined} />
+          : <p className="cl-note">{period === 'weekly' ? t('No complete week of records yet.', 'এখনও কোনো পূর্ণ সপ্তাহের তথ্য নেই।') : t('No complete calendar month of records yet.', 'এখনও কোনো পূর্ণ মাসের তথ্য নেই।')}</p>}
       </Card>
 
-      <div className="cl-grid cl-grid--4">
-        <StatTile label="Reconciled income, last week" figure={<TracedFigure value={summary.reconciledLastWeek} provenance="inferred" label="Reconciled income, week of 30 Nov" size="xl" active={key === 'reconciled'} onOpen={() => open('reconciled')} />} caption="Statement + ledger, duplicate removed" />
-        <StatTile label="Average weekly income" figure={<TracedFigure value={summary.avgWeeklyIncome} provenance="observed" label="Average weekly income" size="xl" onOpen={() => open('reconciled')} />} caption={`Volatility ${summary.volatility}%`} />
-        <StatTile label="Lean weeks" figure={<TracedFigure value={summary.leanWeeks} unit="weeks" provenance="observed" label="Lean weeks in 16" size="xl" />} caption="of 16 · below BDT 11,000" />
-        <StatTile label="Existing instalment" figure={<TracedFigure value={existingInstalment} provenance="observed" label="Existing weekly instalment" size="xl" active={key === 'instalment'} onOpen={() => open('instalment')} />} caption="Weekly · NGO loan" />
-      </div>
-
-      <Card title="Weekly cash flow" subtitle="Inflows above the line, outflows below. Shaded weeks are lean."
-        actions={<SegmentedControl size="sm" label="Period" value={period} onChange={setPeriod} options={[{ value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }]} />}>
-        <CashFlowChart data={period === 'weekly' ? weekly : monthly} obligations={period === 'weekly' ? existingInstalment : undefined} height={280} />
-      </Card>
-
-      <Card title="Week of 30 Nov" subtitle="Two sources, one duplicate confirmed by the officer">
-        <dl className="cl-recon">
-          <div><dt>Digital income records <ProvenanceTag kind="observed" compact /></dt><dd><TracedFigure value={6350} provenance="observed" label="Digital income records" active={key === 'digital'} onOpen={() => open('digital')} /></dd></div>
-          <div><dt>Ledger income, photographed pages <ProvenanceTag kind="declared" compact /></dt><dd><TracedFigure value={5000} provenance="declared" label="Ledger income" active={key === 'ledger'} onOpen={() => open('ledger')} /></dd></div>
-          <div><dt>Confirmed duplicate, same payment in both</dt><dd><TracedFigure value={-1500} provenance="observed" label="Confirmed duplicate" signed corrected onOpen={() => open('reconciled')} /></dd></div>
-          <div className="is-total"><dt>Reconciled income estimate</dt><dd><TracedFigure value={9850} provenance="inferred" label="Reconciled income estimate" size="lg" active={key === 'reconciled'} onOpen={() => open('reconciled')} /></dd></div>
-        </dl>
-      </Card>
-
-      <Card pad={false} title="Transactions" subtitle="Category, confidence and the reason behind it. Officers can correct any row.">
-        <TransactionTable rows={transactions} activeId={key === 'row' ? txRow?.id : undefined}
-          onOpen={(t) => { setTxRow({ id: t.id, row: t.row, amount: t.direction === 'in' ? t.amount : -t.amount, desc: t.description }); setKey('row'); }} />
+      <Card pad={false} title="Transactions" subtitle={t('Category, confidence and the reason behind it. Officers can correct any row.', 'ধরন, নির্ভরযোগ্যতা ও তার কারণ। কর্মকর্তা যেকোনো সারি সংশোধন করতে পারেন।')}>
+        <TransactionTable rows={txs} activeId={open?.txId} onOpen={openTx} />
       </Card>
     </>
   );
 }
 
 export default function Page() {
-  return <RinaGate><Evidence /></RinaGate>;
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const lang = useLang();
+  const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
+  const { newWeekUploaded } = useDemo();
+  const borrower = useBorrower(id);
+  const map = useEvidenceMap(id);
+  const txs = useTransactions(id);
+  const b = borrower.data;
+  const m = map.data;
+  const error = map.error ?? txs.error;
+
+  const body = () => {
+    if (map.isPending || txs.isPending) return <div className="cl-skeleton-rows" role="status" aria-busy="true"><span className="cl-sr-only">{t('Loading evidence…', 'প্রমাণ লোড হচ্ছে…')}</span><span className="cl-skeleton" /><span className="cl-skeleton" /><span className="cl-skeleton" /></div>;
+    if (error) {
+      return withdrawn(error)
+        ? <Banner tone="info" title={t('Statement consent was withdrawn', 'স্টেটমেন্টের সম্মতি প্রত্যাহার করা হয়েছে')}>{t('Record consent again in Intake to see this evidence.', 'এই প্রমাণ দেখতে ইনটেকে আবার সম্মতি নথিভুক্ত করুন।')}</Banner>
+        : <Banner tone="critical" title={t("Couldn't load the evidence map", 'প্রমাণের মানচিত্র লোড করা যায়নি')}
+            action={<Button onClick={() => { map.refetch(); txs.refetch(); }}>{t('Try again', 'আবার চেষ্টা করুন')}</Button>}>{errorText(error)}</Banner>;
+    }
+    if (m!.weeksOfRecords === 0 && txs.data!.length === 0) {
+      return (
+        <EmptyState icon={FileUp} title={t('No statement uploaded yet', 'এখনও কোনো স্টেটমেন্ট আপলোড করা হয়নি')}
+          action={<Button variant="filled" onClick={() => router.push(`/officer/borrowers/${id}/intake`)}>{t('Go to intake', 'ইনটেকে যান')}</Button>}>
+          {t('Upload a bKash statement to see weekly income, lean weeks and every transaction with its source.', 'সাপ্তাহিক আয়, কম আয়ের সপ্তাহ এবং উৎসসহ প্রতিটি লেনদেন দেখতে একটি বিকাশ স্টেটমেন্ট আপলোড করুন।')}
+        </EmptyState>
+      );
+    }
+    return <Loaded id={id} map={m!} txs={txs.data!} />;
+  };
+
+  return (
+    <>
+      <div className="cl-pagehead">
+        <div>
+          <h1 className="large-title"><T>Evidence Map</T></h1>
+          <p className="cl-pagehead__sub">
+            {b && <><Masked value={b.name} /> · {t('Updated', 'হালনাগাদ')} {formatDate(b.lastUpdated, { lang })}</>}
+            {m && m.weeksOfRecords > 0 && m.dateFrom && m.dateTo && ` · ${formatDate(m.dateFrom, { lang, short: true })} – ${formatDate(m.dateTo, { lang })} · ${m.weeksOfRecords} ${t('weeks of records', 'সপ্তাহের তথ্য')}`}
+          </p>
+        </div>
+        {b && <StatusChip status={id === 'rina' && newWeekUploaded ? 'alert' : b.status} />}
+      </div>
+      {body()}
+    </>
+  );
 }

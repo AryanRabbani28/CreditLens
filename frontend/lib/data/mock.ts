@@ -1,11 +1,13 @@
 import {
-  affordability as affordabilitySteps, borrowers, forecast as forecastFixture, rina, statementPage, weekly,
+  affordability as affordabilitySteps, borrowers, existingInstalment, forecast as forecastFixture, rina, statementPage, summary,
+  transactions, weekly,
 } from '@/components/creditlens/fixtures';
 import { parseSummary } from '@/lib/mock';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import type {
-  Affordability, ConsentRecord, Declaration, DeclarationInput, DocumentSummary, ForecastResponse, PolicySettings, SourceRef,
+  Affordability, ConsentRecord, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, PolicySettings,
+  SourceRef, StatementRowRef, TracedValue, Transaction,
 } from './types';
 
 const INSUFFICIENT = 'Insufficient evidence to estimate repayment capacity.';
@@ -45,7 +47,9 @@ const consented = new Set<string>(); // `${borrowerId}:${scope}`
 const declRef = (n: number): SourceRef => ({ kind: 'declaration', declarationId: `d${n}`, declaredBy: 'borrower', declaredAt: DECLARED_AT });
 const modelRef = (modelId: string, version: string, assumptions: string[], inputs: SourceRef[] = [], quantile?: 'p25'): SourceRef =>
   ({ kind: 'model', modelId, version, ...(quantile ? { quantile } : {}), inputs, assumptions });
-const instalmentRow: SourceRef = { kind: 'statement_row', documentId: 'mock-statement', page: 1, rowIndex: 3, bbox: statementPage.rows[3].bbox };
+const DOC = 'mock-statement';
+const rowRef = (row: number): StatementRowRef => ({ kind: 'statement_row', documentId: DOC, page: 1, rowIndex: row, bbox: statementPage.rows[row].bbox });
+const instalmentRow = rowRef(3);
 
 function rinaAffordability(): Affordability {
   const refsByKey: Record<string, SourceRef[]> = {
@@ -77,6 +81,44 @@ function rinaAffordability(): Affordability {
     instalmentLines: [{ lender: 'NGO loan', weeklyAmount: 1500, provenance: 'observed', excluded: false }],
   };
 }
+
+// ---- transactions and evidence map: the fixtures in the backend's shape ----
+const CAT_KEY: Record<string, string> = {
+  'Business income': 'business_income', 'Transfer in': 'transfer_in', 'Business expense': 'business_expense',
+  'Loan repayment': 'loan_repayment', Household: 'household_expense',
+};
+let txs: Transaction[] = transactions.map((t) => ({
+  id: t.id, date: t.date, description: t.description, amount: t.amount, direction: t.direction,
+  category: CAT_KEY[t.category] ?? 'other', categoryConfidence: t.confidence, categoryReason: t.reason,
+  provenance: t.provenance, source: rowRef(t.row), flags: t.flags,
+  corrections: t.correction ? [{ from: CAT_KEY[t.correction.from], to: CAT_KEY[t.correction.to], by: t.correction.by, at: t.correction.at }] : [],
+}));
+
+const traced = (value: number, unit: TracedValue['unit'], provenance: TracedValue['provenance'], rows: Transaction[]): TracedValue =>
+  ({ value, unit, provenance, refs: rows.map((t) => t.source) });
+const inRows = txs.filter((t) => t.direction === 'in');
+const outRows = txs.filter((t) => t.direction === 'out');
+const incomeRows = inRows.filter((t) => t.category === 'business_income');
+const flow = (inflow: number, outflow: number) => ({
+  inflow: traced(inflow, 'BDT', 'observed', inRows), outflow: traced(outflow, 'BDT', 'observed', outRows), net: traced(inflow - outflow, 'BDT', 'observed', txs),
+});
+const rinaMap: EvidenceMap = {
+  dateFrom: rina.dataRange.from, dateTo: rina.dataRange.to, weeksOfRecords: rina.weeksOfRecords, leanThreshold: 11000,
+  coverage: { observed: 0.67, declared: 0.33 },
+  weekly: weekly.map((w) => ({ weekStart: w.weekStart, ...flow(w.inflow, w.outflow), lean: w.lean })),
+  monthly: [['2026-08-01', 42900, 30600], ['2026-09-01', 47600, 37100], ['2026-10-01', 53100, 39700], ['2026-11-01', 69350, 50500]]
+    .map(([monthStart, i, o]) => ({ monthStart: monthStart as string, ...flow(i as number, o as number) })),
+  summary: {
+    avgWeeklyIncome: traced(summary.avgWeeklyIncome, 'BDT', 'observed', incomeRows),
+    volatility: traced(summary.volatility, 'percent', 'inferred', incomeRows),
+    leanWeeks: traced(summary.leanWeeks, 'weeks', 'inferred', incomeRows),
+    obligations: traced(existingInstalment, 'BDT', 'observed', txs.filter((t) => t.category === 'loan_repayment')),
+  },
+};
+const emptyMap: EvidenceMap = {
+  dateFrom: null, dateTo: null, weeksOfRecords: 0, leanThreshold: null, coverage: null, weekly: [], monthly: [],
+  summary: { avgWeeklyIncome: null, volatility: null, leanWeeks: null, obligations: null },
+};
 
 const zone = (h: number) => (h <= 4 ? 'actionable' : h <= 12 ? 'higher_uncertainty' : 'illustrative');
 
@@ -146,9 +188,32 @@ export const mockSource: DataSource = {
     }
     if (!file.name.toLowerCase().endsWith('.pdf')) throw new ApiError(415, 'UNSUPPORTED_FILE', 'Upload a bKash statement PDF.');
     return {
-      documentId: 'mock-statement', pageCount: parseSummary.pages, rowCount: parseSummary.rows,
+      documentId: DOC, pageCount: parseSummary.pages, rowCount: parseSummary.rows,
       dateFrom: rina.dataRange.from, dateTo: rina.dataRange.to,
       warnings: [{ code: 'balance_inconsistency', page: 3, rowIndex: 12 }],
     };
   },
+  async listTransactions(id) {
+    requireBorrower(id);
+    return id === RINA ? txs : [];
+  },
+  async recategorise(txId, category, note) {
+    const cur = txs.find((t) => t.id === txId);
+    if (!cur) throw new ApiError(404, 'TRANSACTION_NOT_FOUND', 'Transaction not found.', { id: txId });
+    if (category !== cur.category) {
+      const next: Transaction = { ...cur, category, corrections: [...cur.corrections, { from: cur.category, to: category, by: 'officer', at: new Date().toISOString(), ...(note ? { note } : {}) }] };
+      txs = txs.map((t) => (t.id === txId ? next : t));
+      return next;
+    }
+    return cur;
+  },
+  async getStatementPage(docId, n) {
+    if (docId !== DOC || n !== 1) throw new ApiError(404, 'PAGE_NOT_FOUND', 'Statement page not found.', { documentId: docId, page: n });
+    return { documentId: DOC, page: 1, imageUrl: '', widthPt: statementPage.widthPt, heightPt: statementPage.heightPt, piiBoxes: statementPage.piiBoxes };
+  },
+  async getEvidenceMap(id) {
+    requireBorrower(id);
+    return id === RINA ? rinaMap : emptyMap;
+  },
+  pageImageUrl: () => undefined, // the viewer draws the synthetic page
 };

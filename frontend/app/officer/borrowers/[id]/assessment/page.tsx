@@ -6,7 +6,7 @@ import { formatBDT, formatDate, T, useLang } from '@/components/creditlens/util'
 import { Button, Switch } from '@/components/creditlens/core';
 import { GroupedList } from '@/components/creditlens/data';
 import { AffordabilityWaterfall, ForecastFan } from '@/components/creditlens/charts';
-import { EvidenceDrawer, type EvidenceSource } from '@/components/creditlens/evidence';
+import { EvidenceDrawer, refsToSources, type EvidenceSource } from '@/components/creditlens/evidence';
 import { Banner } from '@/components/creditlens/feedback';
 import type { WaterfallStep } from '@/components/creditlens/fixtures';
 import { Card } from '@/components/creditlens/screens/shared';
@@ -27,36 +27,10 @@ const LABEL_BN: Record<string, string> = {
   recommended: 'সুপারিশকৃত সর্বোচ্চ কিস্তি',
 };
 
-const DECL_KIND: Record<Declaration['kind'], string> = {
-  household_expense: 'Household expenses',
-  business_expense: 'Business expenses',
-  obligation: 'Existing loan',
-  other_income: 'Other household income',
-};
-
 /** Real sources behind one waterfall bar, so the drawer never calls a policy figure model output. */
 function stepEvidence(step: AffordabilityStep, declarations: Declaration[], policyVersion: string): { provenanceSource: string; sources: EvidenceSource[] } {
   const refs = step.value.refs;
-  const sources: EvidenceSource[] = refs.map((r, i): EvidenceSource => {
-    const id = `${step.key}-${i}`;
-    switch (r.kind) {
-      case 'statement_row':
-        return { id, kind: 'statement_row', title: 'bKash statement row', meta: `Statement p.${r.page} · row ${r.rowIndex + 1}` };
-      case 'declaration': {
-        const d = declarations.find((x) => x.id === r.declarationId);
-        const kind = d && (d.kind === 'obligation' && d.lender ? `Existing loan (${d.lender})` : DECL_KIND[d.kind]);
-        return {
-          id, kind: 'declaration',
-          title: d ? `${kind}, ${formatBDT(d.amount)} ${d.frequency}` : 'Declaration',
-          meta: `Declared by ${r.declaredBy} · ${formatDate(r.declaredAt)}`,
-        };
-      }
-      case 'model':
-        return { id, kind: 'model', title: `${r.modelId} ${r.version}${r.quantile ? ' · ' + r.quantile.toUpperCase() : ''}`, meta: r.assumptions.join('; ') };
-      default:
-        return { id, kind: 'ledger_entry', title: 'Ledger entry', meta: 'Declared in the paper ledger' };
-    }
-  });
+  const sources = refsToSources(refs, step.key, declarations);
   if (!sources.length) sources.push({ id: step.key, kind: 'policy', title: step.label, meta: step.note ?? `Lender policy ${policyVersion}` });
   const model = refs.find((r) => r.kind === 'model');
   const provenanceSource = refs.some((r) => r.kind === 'statement_row') ? 'bKash statement'

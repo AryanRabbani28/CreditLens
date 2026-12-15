@@ -11,6 +11,10 @@ export const useForecast = (id: string) => useQuery({ queryKey: ['forecast', id]
 export const useAffordability = (id: string) => useQuery({ queryKey: ['affordability', id], queryFn: () => dataSource.getAffordability(id) });
 export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => dataSource.getPolicy() });
 export const useDeclarations = (id: string) => useQuery({ queryKey: ['declarations', id], queryFn: () => dataSource.listDeclarations(id) });
+export const useTransactions = (id: string) => useQuery({ queryKey: ['transactions', id], queryFn: () => dataSource.listTransactions(id) });
+export const useEvidenceMap = (id: string) => useQuery({ queryKey: ['evidence-map', id], queryFn: () => dataSource.getEvidenceMap(id) });
+export const useStatementPage = (docId?: string, n?: number) =>
+  useQuery({ queryKey: ['statement-page', docId, n], queryFn: () => dataSource.getStatementPage(docId!, n!), enabled: docId !== undefined && n !== undefined });
 
 export function useSavePolicy() {
   const qc = useQueryClient();
@@ -25,6 +29,14 @@ export function useCreateDeclaration(id: string) {
   return useMutation({
     mutationFn: (input: DeclarationInput) => dataSource.createDeclaration(id, input),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['declarations', id] }), qc.invalidateQueries({ queryKey: ['affordability', id] })]),
+  });
+}
+
+export function useRecategorise(borrowerId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { txId: string; category: string; note?: string }) => dataSource.recategorise(v.txId, v.category, v.note),
+    onSuccess: () => Promise.all(['transactions', 'evidence-map', 'forecast', 'affordability'].map((k) => qc.invalidateQueries({ queryKey: [k, borrowerId] }))),
   });
 }
 

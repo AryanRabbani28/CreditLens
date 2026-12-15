@@ -3,7 +3,7 @@ import { ApiError } from './errors';
 import type { DataSource } from './source';
 import {
   AffordabilitySchema, BorrowerSummarySchema, ConsentRecordSchema, DeclarationSchema, DocumentSummarySchema,
-  ForecastResponseSchema, PolicySettingsSchema,
+  EvidenceMapSchema, ForecastResponseSchema, PolicySettingsSchema, StatementPageSchema, TransactionSchema,
 } from './types';
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
@@ -66,4 +66,10 @@ export const httpSource: DataSource = {
     if (password) form.append('password', password);
     return request(`${b(id)}/documents`, DocumentSummarySchema, { method: 'POST', body: form });
   },
+  listTransactions: (id) => request(`${b(id)}/transactions`, z.array(TransactionSchema)),
+  recategorise: (txId, category, note) =>
+    request(`/transactions/${encodeURIComponent(txId)}`, TransactionSchema, { method: 'PATCH', body: { category, ...(note ? { note } : {}) } }),
+  getStatementPage: (docId, n) => request(`/documents/${encodeURIComponent(docId)}/pages/${n}`, StatementPageSchema),
+  getEvidenceMap: (id) => request(`${b(id)}/evidence-map`, EvidenceMapSchema),
+  pageImageUrl: (page, masked) => BASE + page.imageUrl + (masked ? '' : '?masked=false'),
 };
