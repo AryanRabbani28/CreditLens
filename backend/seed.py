@@ -1,12 +1,17 @@
 import argparse
 import json
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import dhaka_today, engine
-from app.models import Base, Borrower
+from app.engine.statement_pdf import render_statement, statement_rows
+from app.engine.synth import demo_profiles, plan_weeks, to_transactions
+from app.models import Base, Borrower, Consent, Declaration, Document
+from app.routers.documents import ingest_statement
 
 FIXTURE = Path(__file__).resolve().parent.parent / "docs/design-system/assets/Fixtures/portfolio.json"
 
@@ -22,6 +27,39 @@ def shift_dates(borrowers: list[dict], today: date) -> list[dict]:
             b["nextInstalment"] = {**ni, "date": (date.fromisoformat(ni["date"]) + offset).isoformat()}
         out.append(b)
     return out
+
+
+def seed_rina_evidence(session: Session, today: date) -> None:
+    """Synthetic consent, 16-week statement and declarations for Rina only; Ayesha stays without evidence.
+
+    Separate from run() so tests that upload their own statements for Rina start from a clean slate.
+    """
+    if session.scalar(select(Document.id).where(Document.borrower_id == "rina").limit(1)) is not None:
+        return
+    now = datetime.now(UTC)
+    session.add(Consent(id=uuid4().hex, borrower_id="rina", scope="statements", given_by="borrower", given_at=now))
+    session.commit()
+
+    profile = next(p for p in demo_profiles() if p.borrower_id == "rina")
+    last_sunday = today - timedelta(days=(today.weekday() + 1) % 7)
+    start = last_sunday - timedelta(days=6, weeks=15)  # the 16 weeks end on last_sunday
+    seed = 21
+    rows = statement_rows(to_transactions(profile, plan_weeks(profile, start, 16, seed), seed), seed)
+    first, last = rows[0].when.date(), rows[-1].when.date()
+    pdf, _ = render_statement(
+        rows, name="RINA SYNTHETIC", account="01000000001", period=(first, last),
+        issued=datetime.combine(last + timedelta(days=1), time(16, 5)), password=None,
+    )
+    ingest_statement(session, "rina", pdf, None)
+
+    def declare(kind, taka, **extra):
+        session.add(Declaration(id=uuid4().hex, borrower_id="rina", kind=kind, amount_paisa=taka * 100,
+                                frequency="weekly", declared_by="borrower", declared_at=now, **extra))
+
+    declare("household_expense", profile.household_weekly_taka)
+    declare("obligation", profile.instalment_taka, lender="NGO loan", remaining_instalments=18)
+    declare("other_income", 2000, earner="spouse", source="wage")
+    session.commit()
 
 
 def run(engine, reset: bool, today: date) -> int:
@@ -57,6 +95,8 @@ def main() -> None:
     args = parser.parse_args()
     today = dhaka_today()
     n = run(engine, args.reset, today)
+    with Session(engine) as session:
+        seed_rina_evidence(session, today)
     print(f"Seeded {n} borrowers, dates shifted to {today}.")
 
 

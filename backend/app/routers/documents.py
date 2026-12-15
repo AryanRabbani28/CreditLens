@@ -45,6 +45,10 @@ def upload_document(
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise ApiError(413, "FILE_TOO_LARGE", "The file is larger than 10 MB.")
+    return ingest_statement(db, borrower_id, data, password)
+
+
+def ingest_statement(db: Session, borrower_id: str, data: bytes, password: str | None) -> DocumentSummary:
     if not data.startswith(b"%PDF-"):
         raise ApiError(415, "UNSUPPORTED_FILE", "Upload a bKash statement PDF.")
     digest = hashlib.sha256(data).hexdigest()

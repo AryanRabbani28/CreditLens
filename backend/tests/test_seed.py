@@ -7,8 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.models import Borrower
-from seed import FIXTURE, run, shift_dates
+from app.models import Borrower, Document
+from seed import FIXTURE, run, seed_rina_evidence, shift_dates
 
 TODAY = date(2026, 12, 21)
 
@@ -51,3 +51,16 @@ def test_status_check_constraint():
         )
         with pytest.raises(IntegrityError):
             s.commit()
+
+
+def test_seed_loads_rina_evidence_only(env):
+    client, engine = env
+    for _ in range(2):  # the second pass must add nothing
+        with Session(engine) as s:
+            seed_rina_evidence(s, TODAY)
+    assert client.get("/borrowers/rina/forecast").status_code == 200
+    assert client.get("/borrowers/rina/forecast").json()["historyWeeks"] >= 8
+    assert client.get("/borrowers/rina/affordability").json()["status"] == "ok"
+    assert client.get("/borrowers/ayesha/affordability").json()["status"] == "insufficient_evidence"
+    with Session(engine) as s:
+        assert len(s.scalars(select(Document).where(Document.borrower_id == "rina")).all()) == 1
