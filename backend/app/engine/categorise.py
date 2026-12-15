@@ -17,6 +17,7 @@ BUSINESS = _words(
     "WHOLESALE", "TRADERS", "TRADING", "ENTERPRISE", "ENTERPRISES", "DISTRIBUTOR", "DISTRIBUTORS",
     "SUPPLIER", "SUPPLIERS", "AGRO", "FEED", "HARDWARE", "TRANSPORT",
 )
+SUPPLY_HINT = _words("STORE", "STORES", "BAZAR", "BAZAAR", "AROT", "AROTDAR", "FISH")
 
 
 def _r(category, confidence, reason):
@@ -59,6 +60,11 @@ def categorise(description: str, direction: str) -> dict:
             return _r("household_expense", 0.75, f"Merchant name contains '{m.group(1).upper()}', a household keyword.")
         if m := BUSINESS.search(details):
             return _r("business_expense", 0.75, f"Merchant name contains '{m.group(1).upper()}', a business keyword.")
+        if m := SUPPLY_HINT.search(details):
+            return _r(
+                "business_expense", 0.5,
+                f"Merchant name contains '{m.group(1).upper()}', which often names a stock supplier; the officer should check.",
+            )
         return _r(
             "household_expense", 0.4,
             "Merchant not recognised as a business supplier; the officer should check.",
@@ -66,8 +72,9 @@ def categorise(description: str, direction: str) -> dict:
     if typ == "send money":
         if out:
             return _r(
-                "transfer_out", 0.5,
-                "Sent to a personal number; could be a supplier or family, the officer should check.",
+                "business_expense", 0.4,
+                "Sent to a personal number; counted as a possible supplier payment so the outflow is not left out, "
+                "but it could be family support, the officer should check.",
             )
         return _r(
             "business_income", 0.6,
