@@ -1,5 +1,6 @@
 import argparse
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -40,7 +41,9 @@ def seed_rina_evidence(session: Session, today: date) -> None:
     session.add(Consent(id=uuid4().hex, borrower_id="rina", scope="statements", given_by="borrower", given_at=now))
     session.commit()
 
-    profile = next(p for p in demo_profiles() if p.borrower_id == "rina")
+    # Demo-only income: at the profile's 7,500 a week Rina has no capacity once supplier costs count, and the demo
+    # needs a positive recommendation. Fixtures and the sampler keep the original profile.
+    profile = replace(next(p for p in demo_profiles() if p.borrower_id == "rina"), base_weekly_income_taka=12000)
     last_sunday = today - timedelta(days=(today.weekday() + 1) % 7)
     start = last_sunday - timedelta(days=6, weeks=15)  # the 16 weeks end on last_sunday
     seed = 21

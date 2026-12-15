@@ -60,7 +60,9 @@ def test_seed_loads_rina_evidence_only(env):
             seed_rina_evidence(s, TODAY)
     assert client.get("/borrowers/rina/forecast").status_code == 200
     assert client.get("/borrowers/rina/forecast").json()["historyWeeks"] >= 8
-    assert client.get("/borrowers/rina/affordability").json()["status"] == "ok"
+    rina = client.get("/borrowers/rina/affordability").json()
+    assert rina["status"] == "ok"
+    assert rina["recommendedMaxInstalment"]["value"] >= 1000  # the demo needs a positive recommendation
     assert client.get("/borrowers/ayesha/affordability").json()["status"] == "insufficient_evidence"
     with Session(engine) as s:
         assert len(s.scalars(select(Document).where(Document.borrower_id == "rina")).all()) == 1
