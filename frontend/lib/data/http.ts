@@ -1,14 +1,27 @@
 import { z } from 'zod';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
-import { BorrowerSummarySchema } from './types';
+import {
+  AffordabilitySchema, BorrowerSummarySchema, ConsentRecordSchema, DeclarationSchema, DocumentSummarySchema,
+  ForecastResponseSchema, PolicySettingsSchema,
+} from './types';
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
 
-async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+interface Init { method?: string; body?: object | FormData }
+
+async function request<T>(path: string, schema: z.ZodType<T>, init: Init = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  let body: FormData | string | undefined;
+  if (init.body instanceof FormData) {
+    body = init.body; // the browser sets the multipart boundary
+  } else if (init.body) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(init.body);
+  }
   let res: Response;
   try {
-    res = await fetch(BASE + path, { headers: { Accept: 'application/json' } });
+    res = await fetch(BASE + path, { method: init.method, headers, body });
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server.');
   }
@@ -19,8 +32,11 @@ async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
     json = undefined;
   }
   if (!res.ok) {
-    const e = (json as { error?: { code?: unknown; message?: unknown } } | undefined)?.error;
-    if (e && typeof e.code === 'string' && typeof e.message === 'string') throw new ApiError(res.status, e.code, e.message);
+    const e = (json as { error?: { code?: unknown; message?: unknown; details?: unknown } } | undefined)?.error;
+    if (e && typeof e.code === 'string' && typeof e.message === 'string') {
+      const details = e.details && typeof e.details === 'object' ? (e.details as Record<string, unknown>) : undefined;
+      throw new ApiError(res.status, e.code, e.message, details);
+    }
     throw new ApiError(res.status, 'HTTP_ERROR', `Request failed (${res.status}).`);
   }
   const parsed = schema.safeParse(json);
@@ -32,7 +48,22 @@ async function request<T>(path: string, schema: z.ZodType<T>): Promise<T> {
   return parsed.data;
 }
 
+const b = (id: string) => `/borrowers/${encodeURIComponent(id)}`;
+
 export const httpSource: DataSource = {
   listBorrowers: () => request('/borrowers', z.array(BorrowerSummarySchema)),
-  getBorrower: (id) => request(`/borrowers/${encodeURIComponent(id)}`, BorrowerSummarySchema),
+  getBorrower: (id) => request(b(id), BorrowerSummarySchema),
+  getForecast: (id) => request(`${b(id)}/forecast`, ForecastResponseSchema),
+  getAffordability: (id) => request(`${b(id)}/affordability`, AffordabilitySchema),
+  getPolicy: () => request('/policy', PolicySettingsSchema),
+  putPolicy: (input) => request('/policy', PolicySettingsSchema, { method: 'PUT', body: input }),
+  listDeclarations: (id) => request(`${b(id)}/declarations`, z.array(DeclarationSchema)),
+  createDeclaration: (id, input) => request(`${b(id)}/declarations`, DeclarationSchema, { method: 'POST', body: input }),
+  giveConsent: (id, scope, givenBy) => request(`${b(id)}/consent`, ConsentRecordSchema, { method: 'POST', body: { scope, givenBy } }),
+  uploadStatement: (id, file, password) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (password) form.append('password', password);
+    return request(`${b(id)}/documents`, DocumentSummarySchema, { method: 'POST', body: form });
+  },
 };
