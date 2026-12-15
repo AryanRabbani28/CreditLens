@@ -1,10 +1,12 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { Upload, Activity, GitMerge, ChartLine, CalendarRange, Gavel, Bell } from 'lucide-react';
-import { formatDate, Masked } from '@/components/creditlens/util';
-import { StatusChip } from '@/components/creditlens/core';
+import { formatDate, Masked, useLang } from '@/components/creditlens/util';
+import { Button, StatusChip } from '@/components/creditlens/core';
 import { GroupedList, StatTile, TracedFigure } from '@/components/creditlens/data';
-import { borrowers, existingInstalment, rina, summary } from '@/components/creditlens/fixtures';
+import { Banner } from '@/components/creditlens/feedback';
+import { useBorrower } from '@/lib/data/hooks';
+import { existingInstalment, rina, summary } from '@/components/creditlens/fixtures';
 import { RinaOnlyEmpty } from '@/components/app/RinaOnly';
 import { useDemo } from '@/components/app/Providers';
 
@@ -22,14 +24,23 @@ export default function Overview() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { newWeekUploaded } = useDemo();
-  const b = borrowers.find((x) => x.id === id);
-  if (!b) return null;
+  const lang = useLang();
+  const { data: b, error, isPending, refetch } = useBorrower(id);
+  if (isPending) return <span className="cl-skeleton" role="status" aria-busy="true" />;
+  if (error || !b) {
+    return (
+      <Banner tone="critical" title={lang === 'bn' ? 'ঋণগ্রহীতার তথ্য লোড করা যায়নি' : "Couldn't load this borrower"}
+        action={<Button onClick={() => refetch()}>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Try again'}</Button>}>
+        {lang === 'bn' ? 'একটু পরে আবার চেষ্টা করুন।' : 'Try again in a moment.'}
+      </Banner>
+    );
+  }
   return (
     <>
       <div className="cl-pagehead">
         <div>
           <h1 className="large-title"><Masked value={b.name} /></h1>
-          <p className="cl-pagehead__sub">{b.occupation} · {b.area} · updated {formatDate(b.lastUpdated)}</p>
+          <p className="cl-pagehead__sub">{b.occupation} · {b.area} · {lang === 'bn' ? 'হালনাগাদ' : 'updated'} {formatDate(b.lastUpdated, { lang })}</p>
         </div>
         <StatusChip status={id === 'rina' && newWeekUploaded ? 'alert' : b.status} />
       </div>
