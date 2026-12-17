@@ -27,7 +27,7 @@ def _weeks(txs: list[dict]) -> list[date]:
     return out
 
 
-def _ref(t: dict) -> dict:
+def statement_row_ref(t: dict) -> dict:
     return {"kind": "statement_row", "documentId": t["document_id"], "page": t["page"],
             "rowIndex": t["row_index"], "bbox": list(t["bbox"])}
 
@@ -51,7 +51,7 @@ def weekly_mean(txs: list[dict], category: str, direction: str, last_weeks: int 
     rows = [t for t in txs if t["date"] - timedelta(days=t["date"].weekday()) in window and _match(t, category, direction)]
     if not rows:
         return None
-    return {"paisa": round(sum(t["amount_paisa"] for t in rows) / len(window)), "refs": [_ref(t) for t in rows]}
+    return {"paisa": round(sum(t["amount_paisa"] for t in rows) / len(window)), "refs": [statement_row_ref(t) for t in rows]}
 
 
 def monthly_remittances(txs: list[dict], months: int = 4) -> tuple[list[int], list[dict]]:
@@ -72,7 +72,7 @@ def monthly_remittances(txs: list[dict], months: int = 4) -> tuple[list[int], li
         k = (t["date"].year, t["date"].month)
         if k in totals and t["direction"] == "in" and t["description"].startswith("Remittance Received"):
             totals[k] += t["amount_paisa"]
-            refs.append(_ref(t))
+            refs.append(statement_row_ref(t))
     return list(totals.values()), refs
 
 
@@ -88,7 +88,7 @@ def observed_instalments(txs: list[dict], has_declared_obligations: bool) -> lis
 
 
 def _traced(value, unit, provenance, rows):
-    return {"value": value, "unit": unit, "provenance": provenance, "refs": [_ref(t) for t in rows]}
+    return {"value": value, "unit": unit, "provenance": provenance, "refs": [statement_row_ref(t) for t in rows]}
 
 
 def _flows(rows: list[dict]) -> dict:
