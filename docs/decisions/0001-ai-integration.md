@@ -18,6 +18,18 @@ AI and ML code must be committed by **20 Dec, 11:59 PM**. There is time for one 
 - **Needs:** an API key from one provider (Claude, OpenAI or Gemini), set as an environment variable on Render. Never commit it. Mock mode serves saved responses.
 - About half a day: pure `engine/explain.py` with tests first, an endpoint, the explanation card, the README disclosure.
 
+### Provider and cost for option A
+
+| Provider | Cost |
+|---|---|
+| Google Gemini | Has offered a free tier with usage limits, enough for a demo. Check the current terms at aistudio.google.com first. |
+| Claude (Anthropic) or OpenAI | Paid in advance by card, usually with a small minimum top-up. Some new accounts get small free credits. |
+
+- One short explanation costs a fraction of a cent. With saved answers the whole demo needs about 20–50 calls, well under one US dollar. The minimum top-up is the real cost.
+- If the key stops working on Demo Day, saved explanations still show and anything new falls back to the template text.
+- Cheapest path: ask the team whether anyone already has a key or credits; if not, try Gemini's free tier. Whoever creates the key keeps it private (Render environment variable and a local `.env`, never in the repo or a chat).
+- The code can be built for any of these providers, so the build doesn't need to wait for the key.
+
 ## Option B: a small classifier we train ourselves (free, no key)
 
 - A text classifier (for example scikit-learn TF-IDF plus logistic regression) suggests a category for rows the rules leave as "Other". The officer confirms each suggestion, as with reconciliation.
@@ -37,4 +49,4 @@ The live API (`creditlens-8hrm.onrender.com`) has been returning 502 since 18 De
 
 ## Decision
 
-_To be filled in by the team: A, B or neither, who builds it, and which provider if A._
+_To be filled in by the team: A, B or neither, who builds it, and which provider (and whose key) if A._
