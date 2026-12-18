@@ -7,14 +7,12 @@ import { Button, ProvenanceTag, SegmentedControl, TextField } from '@/components
 import { GroupedList } from '@/components/creditlens/data';
 import { LedgerPhotoViewer } from '@/components/creditlens/evidence';
 import { Banner } from '@/components/creditlens/feedback';
-import { ledger, type LedgerEntry } from '@/components/creditlens/fixtures';
 import { Card } from '@/components/creditlens/screens/shared';
 import { SelectField } from '@/components/app/SelectField';
-import { useCreateDeclaration, useDeclarations, useGiveConsent, useUploadStatement } from '@/lib/data/hooks';
+import { useCreateDeclaration, useDeclarations, useGiveConsent, useLedger, useUploadStatement } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
-import type { Declaration, DeclarationInput } from '@/lib/data/types';
+import type { Declaration, DeclarationInput, LedgerEntry } from '@/lib/data/types';
 
-const TYPES: Record<LedgerEntry['type'], string> = { income: 'Income', expense: 'Expense', credit_given: 'Credit given', repayment_received: 'Repayment received' };
 const toLatin = (s: string) => s.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 const CONSENT = [
   { en: 'What is collected: your bKash statements, photos of your paper ledger, and the household income and the household and business costs you tell us.', bn: 'কী সংগ্রহ করা হবে: আপনার বিকাশ স্টেটমেন্ট, হালখাতার ছবি এবং আপনার বলা পরিবারের আয় এবং সংসার ও ব্যবসার খরচ।' },
@@ -46,6 +44,12 @@ const KINDS: Record<Declaration['kind'], Pair> = {
   obligation: ['Existing loan', 'বিদ্যমান ঋণ'],
   other_income: ['Other household income', 'পরিবারের অন্যান্য আয়'],
 };
+const LEDGER_TYPES: Record<LedgerEntry['type'], Pair> = { income: ['Income', 'আয়'], expense: ['Expense', 'খরচ'], credit_given: ['Credit given', 'বাকি দেওয়া'], repayment_received: ['Repayment received', 'বাকি আদায়'] };
+const LEDGER_ERRORS: Record<string, Pair> = {
+  CONSENT_WITHDRAWN: ['Ledger consent was withdrawn, so the ledger pages are no longer shown.', 'খাতার সম্মতি প্রত্যাহার করা হয়েছে, তাই খাতার পাতা আর দেখানো হয় না।'],
+  NETWORK_ERROR: UPLOAD_ERRORS.NETWORK_ERROR,
+};
+const LEDGER_FALLBACK: Pair = ['Something went wrong on our side. Try again in a moment.', 'আমাদের দিকে একটি সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।'];
 const FREQS: Record<Declaration['frequency'], Pair> = { weekly: ['weekly', 'সাপ্তাহিক'], monthly: ['monthly', 'মাসিক'] };
 const EARNERS: Record<NonNullable<Declaration['earner']>, Pair> = { spouse: ['Spouse', 'স্বামী/স্ত্রী'], child: ['Child', 'সন্তান'], parent: ['Parent', 'বাবা/মা'], other: ['Other', 'অন্য'] };
 const SOURCES: Record<NonNullable<Declaration['source']>, Pair> = { wage: ['Wage', 'মজুরি'], remittance: ['Remittance', 'রেমিট্যান্স'], allowance: ['Allowance', 'ভাতা'], other: ['Other', 'অন্য'] };
@@ -62,15 +66,9 @@ export default function Intake() {
   const [file, setFile] = React.useState<File>();
   const [password, setPassword] = React.useState('');
   const statement = useUploadStatement(id);
-  // ledger
-  const [entries, setEntries] = React.useState<LedgerEntry[]>(ledger.entries);
-  const [activeId, setActiveId] = React.useState<string | undefined>('l2');
-  const [added, setAdded] = React.useState(0);
-  const [date, setDate] = React.useState('2026-12-04');
-  const [amount, setAmount] = React.useState('');
-  const [type, setType] = React.useState<LedgerEntry['type']>('income');
-  const [note, setNote] = React.useState('');
-  const [photoName, setPhotoName] = React.useState('');
+  // ledger: seeded pages only; photo upload and the entry form are not in this build
+  const ledger = useLedger(id);
+  const [activeId, setActiveId] = React.useState<string>();
   // declarations
   const declarations = useDeclarations(id);
   const createDecl = useCreateDeclaration(id);
@@ -129,23 +127,10 @@ export default function Intake() {
     return k;
   };
 
-  const amountNum = Number(amount);
-  const canSave = !!date && amount !== '' && Number.isFinite(amountNum) && amountNum > 0;
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canSave) return;
-    const n = entries.length + 1;
-    setEntries([...entries, { id: 'n' + n, n, date, amount: amountNum, type, note, marker: { x: 0.105, y: Math.min(0.255 + (n - 1) * 0.1, 0.95) } }]);
-    setActiveId('n' + n);
-    setAdded(added + 1);
-    setAmount('');
-    setNote('');
-  };
-
   const steps = [
     { label: 'Consent', done: !!recorded },
     { label: 'Statements', done: !!statement.data },
-    { label: 'Ledger photos', done: added > 0 },
+    { label: 'Ledger photos', done: (ledger.data?.photos.length ?? 0) > 0 },
     { label: 'Declarations', done: (declarations.data?.length ?? 0) > 0 },
   ];
   return (
@@ -216,35 +201,29 @@ export default function Intake() {
           </form>
         </Card>
 
-        {/* ponytail: still on the fixture; moves to the data layer when the ledger-photo endpoints exist. */}
-        <Card title="3 · Halkhata (paper ledger)" subtitle="Type what the page says. The photo is evidence of what was written.">
-          <div className="cl-grid cl-grid--1-1">
-            <div className="app-form">
-              <LedgerPhotoViewer entries={entries} activeId={activeId} onSelect={(e) => setActiveId(e.id)} height={420} />
-              <label className="app-drop">
-                <span>{photoName || 'Take or upload photo'}</span>
-                <input type="file" accept="image/*" capture="environment" onChange={(e) => setPhotoName(e.target.files?.[0]?.name ?? '')} />
-              </label>
+        <Card title="3 · Halkhata (paper ledger)" subtitle={t(['Photographed ledger pages and what each line says. The photo is evidence of what was written.', 'হালখাতার ছবি এবং প্রতিটি লাইনে কী লেখা। ছবি দেখায় কী লেখা হয়েছিল।'])}>
+          {ledger.isPending ? (
+            <div className="cl-skeleton-rows" role="status" aria-busy="true">
+              <span className="cl-sr-only">{t(['Loading ledger…', 'খাতা লোড হচ্ছে…'])}</span>
+              <span className="cl-skeleton" /><span className="cl-skeleton" />
             </div>
-            <div className="app-form">
-              <form className="app-form" onSubmit={save}>
-                <TextField type="date" label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
-                <TextField label="Amount" inputMode="decimal" suffix="BDT" placeholder="0" value={amount} onChange={(e) => setAmount(toLatin(e.target.value))} hint="Bangla digits are accepted" />
-                <SelectField label="Type" value={type} onChange={(e) => setType(e.target.value as LedgerEntry['type'])}>
-                  {Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </SelectField>
-                <TextField label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
-                <div><Button type="submit" variant="filled" icon={Check} disabled={!canSave}>Save entry</Button></div>
-              </form>
-              <p className="app-note">A photo shows what was written, not that it is true.</p>
-              <GroupedList sections={[{ id: 'e', header: `Entries · ${entries.length}`, rows: entries.map((e) => ({
+          ) : ledger.error ? (
+            <Banner tone="critical" title={t(["Couldn't load the ledger", 'খাতা লোড করা যায়নি'])} action={<Button onClick={() => ledger.refetch()}>{t(['Try again', 'আবার চেষ্টা করুন'])}</Button>}>
+              {t(ledger.error instanceof ApiError ? (LEDGER_ERRORS[ledger.error.code] ?? LEDGER_FALLBACK) : LEDGER_FALLBACK)}
+            </Banner>
+          ) : ledger.data.entries.length === 0 ? (
+            <p className="app-note">{t(['No ledger pages yet. Ledger photo upload is not available in this version.', 'এখনো খাতার কোনো পাতা নেই। এই সংস্করণে খাতার ছবি আপলোড করা যায় না।'])}</p>
+          ) : (
+            <div className="cl-grid cl-grid--1-1">
+              <LedgerPhotoViewer entries={ledger.data.entries} activeId={activeId} onSelect={(e) => setActiveId(e.id)} photoUrl={ledger.data.photos[0]?.url} height={420} />
+              <GroupedList sections={[{ id: 'e', header: `${t(['Entries', 'এন্ট্রি'])} · ${ledger.data.entries.length}`, rows: ledger.data.entries.map((e) => ({
                 id: e.id, selected: e.id === activeId, onClick: () => setActiveId(e.id),
-                title: `${TYPES[e.type]} · ${formatBDT(e.amount)}`,
-                subtitle: <>{formatDate(e.date, { short: true })}{e.note && <> · <span className="cl-bn">{e.note}</span></>}</>,
-                value: <ProvenanceTag kind="declared" source="paper ledger" />,
+                title: `${e.n} · ${t(LEDGER_TYPES[e.type])} · ${formatBDT(e.amount, { lang })}`,
+                subtitle: <>{formatDate(e.date, { lang, short: true })}{e.note && <> · <span className="cl-bn">{e.note}</span></>}</>,
+                value: <ProvenanceTag kind="declared" source={t(['paper ledger', 'কাগজের খাতা'])} lang={lang} />,
               })) }]} />
             </div>
-          </div>
+          )}
         </Card>
 
         <Card title="4 · Declarations" subtitle="What the borrower told us. Declared, not verified.">

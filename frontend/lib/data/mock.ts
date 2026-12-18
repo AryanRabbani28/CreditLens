@@ -1,17 +1,22 @@
 import {
-  affordability as affordabilitySteps, borrowers, existingInstalment, forecast as forecastFixture, rina, schedule as scheduleFixture,
+  affordability as affordabilitySteps, borrowers, existingInstalment, forecast as forecastFixture, ledger as ledgerFixture, rina, schedule as scheduleFixture,
   statementPage, summary, transactions, weekly,
 } from '@/components/creditlens/fixtures';
 import { parseSummary } from '@/lib/mock';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import type {
-  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, LoanTerms, PolicySettings,
+  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, PolicySettings,
   ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction,
 } from './types';
 
 const INSUFFICIENT = 'Insufficient evidence to estimate repayment capacity.';
 const RINA = 'rina';
+
+const rinaLedger: Ledger = {
+  photos: [{ id: ledgerFixture.photo.id, width: ledgerFixture.photo.width, height: ledgerFixture.photo.height, takenAt: ledgerFixture.photo.takenAt, synthetic: true }],
+  entries: ledgerFixture.entries.map((e) => ({ ...e, photoId: ledgerFixture.photo.id, provenance: 'declared' as const })),
+};
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -318,6 +323,10 @@ export const mockSource: DataSource = {
   async getEvidenceMap(id) {
     requireBorrower(id);
     return id === RINA ? rinaMap : emptyMap;
+  },
+  async getLedger(id) {
+    requireBorrower(id);
+    return id === RINA ? rinaLedger : { photos: [], entries: [] };
   },
   pageImageUrl: () => undefined, // the viewer draws the synthetic page
 };

@@ -16,6 +16,7 @@ export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => d
 export const useDeclarations = (id: string) => useQuery({ queryKey: ['declarations', id], queryFn: () => dataSource.listDeclarations(id) });
 export const useTransactions = (id: string) => useQuery({ queryKey: ['transactions', id], queryFn: () => dataSource.listTransactions(id) });
 export const useEvidenceMap = (id: string) => useQuery({ queryKey: ['evidence-map', id], queryFn: () => dataSource.getEvidenceMap(id) });
+export const useLedger = (id: string) => useQuery({ queryKey: ['ledger', id], queryFn: () => dataSource.getLedger(id) });
 export const useStatementPage = (docId?: string, n?: number) =>
   useQuery({ queryKey: ['statement-page', docId, n], queryFn: () => dataSource.getStatementPage(docId!, n!), enabled: docId !== undefined && n !== undefined });
 

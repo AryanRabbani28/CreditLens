@@ -1,6 +1,6 @@
 import type {
   Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
-  EvidenceMap, ForecastResponse, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
+  EvidenceMap, ForecastResponse, Ledger, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
 import { mockSource } from './mock';
@@ -30,6 +30,8 @@ export interface DataSource {
   recategorise(txId: string, category: string, note?: string): Promise<Transaction>;
   getStatementPage(docId: string, n: number): Promise<StatementPage>;
   getEvidenceMap(id: string): Promise<EvidenceMap>;
+  /** Seeded halkhata pages and their entries, all declared. CONSENT_WITHDRAWN 403 after ledger consent is revoked. */
+  getLedger(id: string): Promise<Ledger>;
   /** Image for <img src>. `masked: false` is the raw page and must never be used in privacy mode. undefined = draw the synthetic page. */
   pageImageUrl(page: StatementPage, masked: boolean): string | undefined;
 }

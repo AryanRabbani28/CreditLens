@@ -102,6 +102,33 @@ export const TransactionSchema = z.looseObject({
 });
 export type Transaction = z.infer<typeof TransactionSchema>;
 
+// Halkhata: no url until ledger upload exists, so the viewer draws the labelled AI-generated placeholder.
+export const LedgerPhotoSchema = z.looseObject({
+  id: z.string(),
+  width: z.number(),
+  height: z.number(),
+  takenAt: z.string(),
+  synthetic: z.boolean(),
+  url: z.string().optional(),
+});
+export type LedgerPhoto = z.infer<typeof LedgerPhotoSchema>;
+
+export const LedgerEntrySchema = z.looseObject({
+  id: z.string(),
+  photoId: z.string(),
+  n: z.number(), // line number on the page
+  date: z.string(),
+  amount: z.number(),
+  type: z.enum(['income', 'expense', 'credit_given', 'repayment_received']),
+  note: z.string().nullable(),
+  marker: z.object({ x: z.number(), y: z.number() }), // 0-1 of the photo
+  provenance: z.literal('declared'), // a photo shows what was written, not that it is true
+});
+export type LedgerEntry = z.infer<typeof LedgerEntrySchema>;
+
+export const LedgerSchema = z.object({ photos: z.array(LedgerPhotoSchema), entries: z.array(LedgerEntrySchema) });
+export type Ledger = z.infer<typeof LedgerSchema>;
+
 export const StatementPageSchema = z.looseObject({
   documentId: z.string(),
   page: z.number(),

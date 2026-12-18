@@ -2,18 +2,18 @@
 import * as React from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { FileUp } from 'lucide-react';
-import { formatDate, Masked, T, useLang, type Lang } from '@/components/creditlens/util';
-import { Button, SegmentedControl, StatusChip, TextField } from '@/components/creditlens/core';
-import { CATEGORY_LABEL, categoryLabel, CoverageBar, StatTile, SummaryTiles, TracedFigure, TransactionTable } from '@/components/creditlens/data';
+import { formatBDT, formatDate, Masked, T, useLang, type Lang } from '@/components/creditlens/util';
+import { Button, ProvenanceTag, SegmentedControl, StatusChip, TextField } from '@/components/creditlens/core';
+import { CATEGORY_LABEL, categoryLabel, CoverageBar, GroupedList, StatTile, SummaryTiles, TracedFigure, TransactionTable } from '@/components/creditlens/data';
 import { CashFlowChart, type CashFlowPoint } from '@/components/creditlens/charts';
-import { EvidenceDrawer, EvidenceStatement, refsToSources, type EvidenceSource } from '@/components/creditlens/evidence';
+import { EvidenceDrawer, EvidenceLedger, EvidenceStatement, refsToSources, type EvidenceSource } from '@/components/creditlens/evidence';
 import { Banner, EmptyState } from '@/components/creditlens/feedback';
 import { Card } from '@/components/creditlens/screens/shared';
 import { SelectField } from '@/components/app/SelectField';
 import { useDemo } from '@/components/app/Providers';
-import { useBorrower, useDeclarations, useEvidenceMap, useRecategorise, useTransactions } from '@/lib/data/hooks';
+import { useBorrower, useDeclarations, useEvidenceMap, useLedger, useRecategorise, useTransactions } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
-import type { EvidenceMap, TracedValue, Transaction } from '@/lib/data/types';
+import type { EvidenceMap, LedgerEntry, TracedValue, Transaction } from '@/lib/data/types';
 
 const withdrawn = (e: unknown) => e instanceof ApiError && e.code === 'CONSENT_WITHDRAWN';
 const errorText = (e: unknown) => (e instanceof Error ? e.message : '');
@@ -56,6 +56,30 @@ function RecategoriseForm({ tx, borrowerId }: { tx: Transaction; borrowerId: str
 
 interface Open { key: string; label: string; tv: TracedValue; txId?: string }
 
+const LEDGER_TYPE: Record<LedgerEntry['type'], [string, string]> = { income: ['Income', 'আয়'], expense: ['Expense', 'খরচ'], credit_given: ['Credit given', 'বাকি দেওয়া'], repayment_received: ['Repayment received', 'বাকি আদায়'] };
+
+/** Lines from the photographed halkhata. Declared, never observed; each opens the photo with its marker. */
+function LedgerCard({ borrowerId, activeKey, onOpen }: { borrowerId: string; activeKey?: string; onOpen: (e: LedgerEntry) => void }) {
+  const lang = useLang();
+  const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
+  const q = useLedger(borrowerId);
+  if (q.isSuccess && q.data.entries.length === 0) return null; // no ledger pages for this borrower
+  return (
+    <Card title={t('Paper ledger (halkhata)', 'কাগজের খাতা (হালখাতা)')} subtitle={t('What the borrower wrote. Declared, not verified: a photo shows what was written, not that it is true.', 'ঋণগ্রহীতা যা লিখেছেন। ঘোষিত, যাচাই করা নয়: ছবি দেখায় কী লেখা হয়েছিল, তা সত্য কিনা নয়।')}>
+      {q.isPending ? <div className="cl-skeleton-rows" role="status" aria-busy="true"><span className="cl-sr-only">{t('Loading ledger…', 'খাতা লোড হচ্ছে…')}</span><span className="cl-skeleton" /><span className="cl-skeleton" /></div>
+        : q.error ? (withdrawn(q.error)
+          ? <Banner tone="info" title={t('Ledger consent was withdrawn', 'খাতার সম্মতি প্রত্যাহার করা হয়েছে')}>{t('Record consent again in Intake to see the ledger pages.', 'খাতার পাতা দেখতে ইনটেকে আবার সম্মতি নথিভুক্ত করুন।')}</Banner>
+          : <Banner tone="critical" title={t("Couldn't load the ledger", 'খাতা লোড করা যায়নি')} action={<Button onClick={() => q.refetch()}>{t('Try again', 'আবার চেষ্টা করুন')}</Button>}>{errorText(q.error)}</Banner>)
+        : <GroupedList variant="plain" sections={[{ id: 'ledger', rows: q.data.entries.map((e) => ({
+            id: e.id, selected: activeKey === `ledger:${e.id}`, onClick: () => onOpen(e),
+            title: `${e.n} · ${t(...LEDGER_TYPE[e.type])} · ${formatBDT(e.amount, { lang })}`,
+            subtitle: <>{formatDate(e.date, { lang, short: true })}{e.note && <> · <span className="cl-bn">{e.note}</span></>}</>,
+            value: <ProvenanceTag kind="declared" source={t('paper ledger', 'কাগজের খাতা')} lang={lang} />,
+          })) }]} />}
+    </Card>
+  );
+}
+
 function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transaction[] }) {
   const lang = useLang();
   const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
@@ -79,6 +103,12 @@ function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transacti
     tv: { value: r.direction === 'in' ? r.amount : -r.amount, unit: 'BDT', provenance: r.provenance, refs: [r.source] },
   });
 
+  const openLedger = (e: LedgerEntry) => setOpen({
+    key: `ledger:${e.id}`, label: `${t('Ledger entry', 'খাতার এন্ট্রি')} ${e.n} · ${formatDate(e.date, { lang, short: true })}`,
+    tv: { value: e.type === 'income' || e.type === 'repayment_received' ? e.amount : -e.amount, unit: 'BDT', provenance: 'declared',
+      refs: [{ kind: 'ledger_entry', photoId: e.photoId, entryId: e.id, marker: e.marker }] },
+  });
+
   let sources: EvidenceSource[] = [];
   if (open) {
     // for one transaction the row is named by its description (the drawer masks titles in privacy mode)
@@ -90,6 +120,7 @@ function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transacti
     }));
   }
   const hasRows = !!open?.tv.refs.some((r) => r.kind === 'statement_row');
+  const hasLedger = !!open?.tv.refs.some((r) => r.kind === 'ledger_entry');
   const range = map.dateFrom && map.dateTo ? `${formatDate(map.dateFrom, { lang, short: true })} – ${formatDate(map.dateTo, { lang })}` : '—';
   const weeksLabel = t('Weeks of records', 'তথ্যের সপ্তাহ');
 
@@ -97,11 +128,12 @@ function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transacti
     <>
       {open && (
         <EvidenceDrawer onClose={() => setOpen(null)} label={open.label} value={open.tv.value} unit={open.tv.unit} provenance={open.tv.provenance}
-          provenanceSource={hasRows ? t('bKash statement', 'বিকাশ স্টেটমেন্ট') : undefined} sources={sources}>
-          {(tx || hasRows) && (
+          provenanceSource={hasRows ? t('bKash statement', 'বিকাশ স্টেটমেন্ট') : hasLedger ? t('paper ledger', 'কাগজের খাতা') : undefined} sources={sources}>
+          {(tx || hasRows || hasLedger) && (
             <>
               {tx && <RecategoriseForm key={tx.id} tx={tx} borrowerId={id} />}
               {hasRows && <EvidenceStatement key={open.key} refs={open.tv.refs} height={460} />}
+              {hasLedger && <EvidenceLedger key={open.key} borrowerId={id} refs={open.tv.refs} height={460} />}
             </>
           )}
         </EvidenceDrawer>
@@ -133,6 +165,8 @@ function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transacti
       <Card pad={false} title="Transactions" subtitle={t('Category, confidence and the reason behind it. Officers can correct any row.', 'ধরন, নির্ভরযোগ্যতা ও তার কারণ। কর্মকর্তা যেকোনো সারি সংশোধন করতে পারেন।')}>
         <TransactionTable rows={txs} activeId={open?.txId} onOpen={openTx} />
       </Card>
+
+      <LedgerCard borrowerId={id} activeKey={open?.key} onOpen={openLedger} />
     </>
   );
 }

@@ -5,10 +5,13 @@ import { ChevronUp, ChevronDown, RotateCw, X, FileText, NotebookPen, UserRound, 
 import { cx, formatBDT, formatDate, formatUnit, Lang, mask, Masked, Provenance, usePrivacy, useLang } from './util';
 import { Button, ProvenanceTag, SegmentedControl } from './core';
 import { Banner } from './feedback';
-import { statementPage as syntheticPage, type LedgerEntry, type StatementRow } from './fixtures';
-import { useStatementPage } from '@/lib/data/hooks';
+import { statementPage as syntheticPage, type StatementRow } from './fixtures';
+import { useLedger, useStatementPage } from '@/lib/data/hooks';
 import { dataSource } from '@/lib/data/source';
-import type { Declaration, SourceRef, TracedValue } from '@/lib/data/types';
+import type { Declaration, LedgerEntry, SourceRef, TracedValue } from '@/lib/data/types';
+
+/** What the viewer draws; the Reconcile screen still passes fixture entries until its slice lands. */
+export type ViewerEntry = Pick<LedgerEntry, 'id' | 'n' | 'date' | 'amount' | 'type' | 'marker'> & { note?: string | null };
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -117,9 +120,9 @@ export function SyntheticStatement({ page }: { page: Required<StatementPageData>
 
 // ---------------- LedgerPhotoViewer ----------------
 export interface LedgerPhotoViewerProps {
-  entries: LedgerEntry[];
+  entries: ViewerEntry[];
   activeId?: string;
-  onSelect?: (e: LedgerEntry) => void;
+  onSelect?: (e: ViewerEntry) => void;
   /** The team's real photo. When absent, a drawn placeholder is shown and labelled AI-generated. */
   photoUrl?: string;
   height?: number;
@@ -157,7 +160,7 @@ export function LedgerPhotoViewer({ entries, activeId, onSelect, photoUrl, heigh
 
 const bnDigits = (s: string) => s.replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[+d]);
 /** Drawn stand-in for a photographed halkhata page (no real ledger). */
-export function LedgerPlaceholder({ entries }: { entries: LedgerEntry[] }) {
+export function LedgerPlaceholder({ entries }: { entries: ViewerEntry[] }) {
   return (
     <svg viewBox="0 0 600 800" className="cl-ledger" role="img" aria-label="Placeholder drawing of a paper ledger page">
       <rect width="600" height="800" fill="#3a3129" />
@@ -307,6 +310,18 @@ export function EvidenceStatement({ refs, height = 460 }: { refs: SourceRef[]; h
         : <StatementPageViewer key={key} page={q.data} boxes={mine.map((r) => r.bbox)} imageUrl={dataSource.pageImageUrl(q.data, privacy)} height={height} />}
     </>
   );
+}
+
+/** The halkhata photo behind a figure: the photo of the first ledger-entry ref, with that entry's marker active. */
+export function EvidenceLedger({ borrowerId, refs, height = 460 }: { borrowerId: string; refs: SourceRef[]; height?: number }) {
+  const lang = useLang();
+  const q = useLedger(borrowerId);
+  const first = refs.find((r) => r.kind === 'ledger_entry');
+  if (!first) return null;
+  if (q.isPending) return <span className="cl-skeleton" role="status" aria-busy="true" />;
+  if (q.error) return <Banner tone="critical" title={lang === 'bn' ? 'খাতার ছবি লোড করা যায়নি' : "Couldn't load the ledger photo"}>{q.error.message}</Banner>;
+  const photo = q.data.photos.find((p) => p.id === first.photoId);
+  return <LedgerPhotoViewer entries={q.data.entries.filter((e) => e.photoId === first.photoId)} activeId={first.entryId} photoUrl={photo?.url} height={height} />;
 }
 
 // ---------------- ReconcileMatch ----------------
