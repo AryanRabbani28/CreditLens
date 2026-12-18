@@ -379,3 +379,33 @@ export type ConsentRecord = z.infer<typeof ConsentRecordSchema>;
 type Known<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
 export type PolicyInput = Omit<Known<PolicySettings>, 'version' | 'createdAt'>;
 export type DeclarationInput = Omit<Known<Declaration>, 'id' | 'borrowerId' | 'declaredAt'>;
+
+export const BucketSchema = z.enum(['1-4', '5-12']);
+
+/** Measured on synthetic borrowers only. evaluatedAt null = evaluation pending: show no numbers. */
+export const ModelCardSchema = z.looseObject({
+  synthetic: z.boolean(),
+  evaluatedAt: z.string().nullable(),
+  commit: z.string().nullable(),
+  engineClean: z.boolean().nullable(),
+  seeds: z.array(z.number()).nullable(),
+  borrowers: z.number(),
+  weeks: z.number(),
+  forecastPoints: z.number(),
+  dataStart: z.string().nullable(),
+  dataEnd: z.string().nullable(),
+  models: z.array(z.looseObject({
+    id: z.enum(['recent_median', 'seasonal_naive_event', 'residual_quantile_p50']),
+    kind: z.enum(['baseline', 'quantile']),
+    version: z.string().nullish(),
+  })),
+  /** Mean absolute error of weekly business income, BDT. Lower is better. */
+  accuracy: z.array(z.looseObject({ modelId: z.string(), horizon: BucketSchema, metric: z.literal('mae_bdt'), value: z.number() })),
+  /** Share of held-out weeks with actual income above the quantile (target and observed, 0–1). */
+  calibration: z.array(z.looseObject({ quantile: z.enum(['p25', 'p50', 'p75']), target: z.number(), observed: z.number() })),
+  pressure: z.array(z.looseObject({
+    rule: z.enum(['p25', 'recent_median']), horizon: BucketSchema,
+    recall: z.number().nullable(), precision: z.number().nullable(), pressureWeeks: z.number(), flaggedWeeks: z.number(),
+  })),
+});
+export type ModelCard = z.infer<typeof ModelCardSchema>;

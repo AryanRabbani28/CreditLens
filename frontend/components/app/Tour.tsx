@@ -13,7 +13,7 @@ const TOUR = [
   { path: '/officer/borrowers/rina/decision', title: 'Decision', caption: 'The officer decides. Modify or Decline needs a reason, and every decision lands in the override log.' },
   { path: '/officer/borrowers/rina/alerts', title: 'Early warning', caption: 'A new week arrives: the lean-week map, affordability and schedule recalculate, and a Bangla alert explains why.' },
   { path: '/borrower/passport', title: 'Passport', caption: 'The borrower chooses what to share, gets a QR link, sees who viewed it and can revoke access.' },
-  { path: '/model-card', title: 'Model card', caption: 'How the forecast is checked against a baseline. Values are illustrative until evaluation on Dec 19–20.' },
+  { path: '/model-card', title: 'Model card', caption: 'How the forecast is checked against two baselines, measured on synthetic borrowers only: an engine check, not real-world accuracy.' },
 ];
 
 export const normPath = (p: string | null) => (p && p.length > 1 ? p.replace(/\/$/, '') : p ?? '/');

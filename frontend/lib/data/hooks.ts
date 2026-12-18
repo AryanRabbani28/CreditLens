@@ -19,6 +19,7 @@ export const useEvidenceMap = (id: string) => useQuery({ queryKey: ['evidence-ma
 export const useLedger = (id: string) => useQuery({ queryKey: ['ledger', id], queryFn: () => dataSource.getLedger(id) });
 export const useReconciliation = (id: string) => useQuery({ queryKey: ['reconciliation', id], queryFn: () => dataSource.getReconciliation(id) });
 export const useAlerts = (id: string) => useQuery({ queryKey: ['alerts', id], queryFn: () => dataSource.listAlerts(id) });
+export const useModelCard = () => useQuery({ queryKey: ['model-card'], queryFn: () => dataSource.getModelCard() });
 export const useStatementPage = (docId?: string, n?: number) =>
   useQuery({ queryKey: ['statement-page', docId, n], queryFn: () => dataSource.getStatementPage(docId!, n!), enabled: docId !== undefined && n !== undefined });
 

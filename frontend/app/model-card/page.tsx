@@ -1,73 +1,176 @@
 'use client';
 import { Toolbar } from '@/components/creditlens/chrome';
-import { SyntheticBadge } from '@/components/creditlens/core';
+import { Button, SyntheticBadge } from '@/components/creditlens/core';
 import { CalibrationChart } from '@/components/creditlens/charts';
 import { Banner } from '@/components/creditlens/feedback';
-import { calibration } from '@/components/creditlens/fixtures';
-import { useLang, T } from '@/components/creditlens/util';
+import { formatBDT, formatDate, formatNumber, useLang, T } from '@/components/creditlens/util';
 import { Card } from '@/components/creditlens/screens/shared';
 import { useSetLang } from '@/components/app/Providers';
 import { ModeSwitch } from '@/components/app/OfficerShell';
-import { modelCard } from '@/lib/mock';
+import { useModelCard } from '@/lib/data/hooks';
+import type { ModelCard } from '@/lib/data/types';
 
-const PENDING = <span className="cl-muted">Evaluation pending</span>;
+type Text = { en: string; bn: string };
+type ModelId = ModelCard['models'][number]['id'];
 
-export default function ModelCard() {
+const MODELS: Record<ModelId, { name: Text; how: Text }> = {
+  recent_median: {
+    name: { en: 'Recent median', bn: 'সাম্প্রতিক মধ্যমা' },
+    how: { en: 'The median of the last 8 weeks.', bn: 'গত ৮ সপ্তাহের মধ্যমা।' },
+  },
+  seasonal_naive_event: {
+    name: { en: 'Event-aligned seasonal naive', bn: 'উৎসব-মিলানো মৌসুমি নাইভ' },
+    how: { en: 'The same week around the previous Eid, Puja or winter, else the recent median.', bn: 'আগের ঈদ, পূজা বা শীতের একই সপ্তাহ; না থাকলে সাম্প্রতিক মধ্যমা।' },
+  },
+  residual_quantile_p50: {
+    name: { en: 'Residual quantile, P50', bn: 'রেসিডুয়াল কোয়ান্টাইল, P50' },
+    how: { en: 'P50 is the seasonal baseline itself; the model adds the P25–P75 band from the borrower’s own past misses.', bn: 'P50 মৌসুমি ভিত্তিই; মডেলটি ঋণগ্রহীতার নিজের আগের ভুল থেকে P25–P75 সীমা যোগ করে।' },
+  },
+};
+
+const RULES: Record<ModelCard['pressure'][number]['rule'], Text> = {
+  p25: { en: 'P25 forecast (used by CreditLens)', bn: 'P25 পূর্বাভাস (CreditLens যা ব্যবহার করে)' },
+  recent_median: { en: 'Recent median (baseline)', bn: 'সাম্প্রতিক মধ্যমা (ভিত্তি)' },
+};
+
+const LIMITS: Text[] = [
+  { en: 'Every result here is measured on synthetic borrowers made by our own generator. It checks the engine, not real-world accuracy.', bn: 'এখানকার সব ফল আমাদের নিজের তৈরি কৃত্রিম ঋণগ্রহীতার উপর মাপা। এটি ইঞ্জিন যাচাই করে, বাস্তব নির্ভুলতা নয়।' },
+  { en: 'Real evaluation needs consented bKash statements; none are labelled yet.', bn: 'বাস্তব মূল্যায়নের জন্য সম্মতিসহ বিকাশ স্টেটমেন্ট দরকার; এখনও কোনোটি লেবেল করা হয়নি।' },
+  { en: 'The test simulates about a year per borrower; real borrowers bring about 16 weeks, so no annual seasonality is learned.', bn: 'পরীক্ষায় প্রতি ঋণগ্রহীতার প্রায় এক বছর ধরা হয়েছে; বাস্তবে প্রায় ১৬ সপ্তাহের রেকর্ড থাকে, তাই বার্ষিক মৌসুমি ধরন শেখা হয় না।' },
+  { en: 'Cash earnings outside bKash are not observed; declared values carry the borrower’s own estimate.', bn: 'বিকাশের বাইরের নগদ আয় দেখা যায় না; ঘোষিত মান ঋণগ্রহীতার নিজের অনুমান।' },
+  { en: 'The pressure-week test leaves out the lender’s safety buffer, so the product flags more weeks than shown here.', bn: 'চাপের সপ্তাহের পরীক্ষায় প্রতিষ্ঠানের নিরাপত্তা বাফার বাদ দেওয়া হয়েছে, তাই পণ্যটি এখানে দেখানোর চেয়ে বেশি সপ্তাহ চিহ্নিত করে।' },
+];
+
+const BUCKETS = ['1-4', '5-12'] as const;
+
+export default function ModelCardPage() {
   const lang = useLang();
   const setLang = useSetLang();
-  return (
-    <>
-      <Toolbar synthetic="mockup" lang={lang} onLangChange={setLang} title={<ModeSwitch />} />
-      <main className="app-page">
-        <div className="cl-pagehead">
-          <div>
-            <h1 className="large-title"><T>Model card</T></h1>
-            <p className="cl-pagehead__sub">How the forecast is built and checked</p>
-          </div>
-          <SyntheticBadge variant="illustrative" />
-        </div>
-        <Banner tone="warning" title="Illustrative — evaluation runs Dec 19–20">No result on this page is a real measurement. Evaluation figures appear after the held-out test.</Banner>
+  const t = (x: Text | string, bn?: string) => (typeof x === 'string' ? (lang === 'bn' && bn ? bn : x) : x[lang === 'bn' ? 'bn' : 'en']);
+  const q = useModelCard();
+  const measured = !!q.data?.evaluatedAt;
+  const pending = <span className="cl-muted">{t('Evaluation pending', 'মূল্যায়ন বাকি')}</span>;
+  const pct = (x: number | null) => (x === null ? '—' : `${formatNumber(Math.round(x * 100), lang)}%`);
+  const n = (x: number) => formatNumber(x, lang);
 
-        <Card title="What we forecast">
-          <p className="app-note">Weekly net cash inflow for 1–12 weeks ahead. Weeks 13–52 appear only as illustrative scenarios.</p>
+  const body = () => {
+    if (q.isPending) return <div className="cl-skeleton-rows" role="status" aria-busy="true"><span className="cl-sr-only">{t('Loading the model card…', 'মডেল কার্ড লোড হচ্ছে…')}</span><span className="cl-skeleton" /><span className="cl-skeleton" /></div>;
+    if (q.error) return <Banner tone="critical" title={t("Couldn't load the model card", 'মডেল কার্ড লোড করা যায়নি')} action={<Button onClick={() => q.refetch()}>{t('Try again', 'আবার চেষ্টা করুন')}</Button>}>{q.error.message}</Banner>;
+    const c = q.data;
+    const mae = (model: string, b: string) => c.accuracy.find((a) => a.modelId === model && a.horizon === b)?.value;
+    const seedCount = c.seeds ? c.seeds[1] - c.seeds[0] + 1 : 1;
+    const best = Object.fromEntries(BUCKETS.map((b) => [b, Math.min(...c.accuracy.filter((a) => a.horizon === b).map((a) => a.value))]));
+    return (
+      <>
+        {measured
+          ? <Banner tone="warning" title={t('Synthetic evaluation: an engine check, not real-world accuracy', 'কৃত্রিম মূল্যায়ন: ইঞ্জিন যাচাই, বাস্তব নির্ভুলতা নয়')}>
+              {t('Measured once on pre-registered synthetic seeds. Real accuracy needs consented statements.', 'আগে থেকে নির্ধারিত কৃত্রিম সিডে একবার মাপা হয়েছে। বাস্তব নির্ভুলতার জন্য সম্মতিসহ স্টেটমেন্ট দরকার।')}
+            </Banner>
+          : <Banner tone="info" title={t('Evaluation pending', 'মূল্যায়ন বাকি')}>{t('No result on this page is a measurement yet.', 'এই পাতার কোনো ফল এখনও মাপা হয়নি।')}</Banner>}
+
+        <Card title={t('What we forecast', 'আমরা কী পূর্বাভাস দিই')}>
+          <p className="app-note">{t('Weekly business income, 1–12 weeks ahead. Weeks 13–52 appear only as illustrative scenarios.', 'সাপ্তাহিক ব্যবসার আয়, ১–১২ সপ্তাহ সামনে। ১৩–৫২ সপ্তাহ শুধু উদাহরণ হিসেবে দেখানো হয়।')}</p>
         </Card>
 
-        <Card title="Data" actions={<SyntheticBadge variant="synthetic" />}>
+        <Card title={t('Data', 'ডেটা')} actions={<SyntheticBadge variant="synthetic" />}>
           <ul className="app-list">
-            <li>Synthetic borrowers only: 8 seeded in this mockup, up to 16 weeks of records each.</li>
-            <li>Share of real data: none.</li>
-            <li>Held-out weeks: chosen at evaluation. {PENDING}</li>
+            <li>{measured && c.seeds && c.dataStart && c.dataEnd
+              ? t(`${n(c.borrowers)} synthetic borrowers (${n(c.borrowers / seedCount)} for each of ${n(seedCount)} pre-registered seeds), ${n(c.weeks)} borrower-weeks from ${formatDate(c.dataStart)} to ${formatDate(c.dataEnd)}.`,
+                  `${n(c.borrowers)} জন কৃত্রিম ঋণগ্রহীতা (আগে থেকে নির্ধারিত ${n(seedCount)}টি সিডের প্রতিটিতে ${n(c.borrowers / seedCount)} জন), ${formatDate(c.dataStart, { lang })} থেকে ${formatDate(c.dataEnd, { lang })} পর্যন্ত ${n(c.weeks)} ঋণগ্রহীতা-সপ্তাহ।`)
+              : <>{t('Synthetic borrowers only.', 'শুধু কৃত্রিম ঋণগ্রহীতা।')} {pending}</>}</li>
+            <li>{t('Share of real data: none.', 'বাস্তব ডেটার অংশ: নেই।')}</li>
+            <li>{t('Held-out weeks: rolling origin. Each forecast sees only the weeks before it, from week 8 on.', 'যাচাইয়ের সপ্তাহ: রোলিং অরিজিন। প্রতিটি পূর্বাভাস ৮ম সপ্তাহ থেকে শুধু তার আগের সপ্তাহগুলো দেখে।')}{measured && ` ${t(`${n(c.forecastPoints)} forecast points.`, `${n(c.forecastPoints)}টি পূর্বাভাস বিন্দু।`)}`}</li>
           </ul>
         </Card>
 
-        <Card title="Models compared">
+        <Card title={t('Models compared', 'তুলনা করা মডেল')}>
           <ul className="app-list">
-            {modelCard.models.map((m) => <li key={m.id}><b>{m.kind}:</b> {m.name}</li>)}
+            {c.models.map((m) => (
+              <li key={m.id}><b>{m.kind === 'baseline' ? t('Baseline', 'ভিত্তি') : t('Quantile model', 'কোয়ান্টাইল মডেল')}:</b> {t(MODELS[m.id].name)}{m.version ? ` (${t('version', 'সংস্করণ')} ${m.version})` : ''}. {t(MODELS[m.id].how)}</li>
+            ))}
           </ul>
         </Card>
 
-        <Card pad={false} title="Accuracy" subtitle="Error by horizon bucket, lower is better.">
+        <Card pad={false} title={t('Accuracy', 'নির্ভুলতা')} subtitle={t('Mean absolute error of weekly business income, BDT. Lower is better.', 'সাপ্তাহিক ব্যবসার আয়ের গড় পরম ভুল, টাকা। কম হলে ভালো।')}>
           <div className="cl-table-wrap">
             <table className="cl-table">
-              <thead><tr><th scope="col">Model</th><th scope="col">Weeks 1–4</th><th scope="col">Weeks 5–12</th></tr></thead>
+              <thead><tr><th scope="col">{t('Model', 'মডেল')}</th><th scope="col">{t('Weeks 1–4', 'সপ্তাহ ১–৪')}</th><th scope="col">{t('Weeks 5–12', 'সপ্তাহ ৫–১২')}</th></tr></thead>
               <tbody>
-                {modelCard.models.map((m) => <tr key={m.id}><th scope="row">{m.name}</th><td>{PENDING}</td><td>{PENDING}</td></tr>)}
+                {c.models.map((m) => (
+                  <tr key={m.id}>
+                    <th scope="row">{t(MODELS[m.id].name)}</th>
+                    {BUCKETS.map((b) => {
+                      const v = mae(m.id, b);
+                      if (v === undefined) return <td key={b}>{pending}</td>;
+                      return <td key={b} className="cl-num">{v === best[b] ? <b>{formatBDT(v, { lang })} <span className="cl-muted">({t('lowest', 'সবচেয়ে কম')})</span></b> : formatBDT(v, { lang })}</td>;
+                    })}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         </Card>
 
-        <Card title="Calibration" subtitle="Observed coverage against target for each quantile. Illustrative values.">
-          <CalibrationChart rows={calibration.rows} illustrative />
+        <Card title={t('Calibration', 'ক্যালিব্রেশন')} subtitle={t('Share of held-out weeks with actual income above each quantile, against the target.', 'প্রতিটি কোয়ান্টাইলের উপরে প্রকৃত আয় ছিল এমন সপ্তাহের অংশ, লক্ষ্যের তুলনায়।')}>
+          {measured
+            ? <CalibrationChart rows={c.calibration.map((r) => ({ quantile: r.quantile.toUpperCase(), target: Math.round(r.target * 100), observed: Math.round(r.observed * 100) }))} />
+            : <p className="app-note">{pending}</p>}
         </Card>
 
-        <Card title="Known limits">
-          <ul className="app-list">{modelCard.limits.map((l) => <li key={l}>{l}</li>)}</ul>
+        <Card pad={false} title={t('Repayment-pressure weeks', 'কিস্তি দেওয়ার চাপের সপ্তাহ')}
+          subtitle={t('A pressure week is one whose cash after business costs, household spending and the existing instalment fell below zero. A rule flags it when its income forecast is below the recent weekly deductions.',
+            'চাপের সপ্তাহ মানে যে সপ্তাহে ব্যবসার খরচ, সংসারের খরচ ও চলমান কিস্তির পরে নগদ শূন্যের নিচে নেমেছে। পূর্বাভাসিত আয় সাম্প্রতিক সাপ্তাহিক খরচের চেয়ে কম হলে নিয়মটি সপ্তাহটি চিহ্নিত করে।')}>
+          {c.pressure.length === 0 ? <p className="app-note">{pending}</p> : (
+            <div className="cl-table-wrap">
+              <table className="cl-table">
+                <thead><tr>
+                  <th scope="col">{t('Rule', 'নিয়ম')}</th><th scope="col">{t('Weeks ahead', 'কত সপ্তাহ সামনে')}</th>
+                  <th scope="col">{t('Caught (recall)', 'ধরা পড়েছে (রিকল)')}</th>
+                  <th scope="col">{t('Correct flags (precision)', 'সঠিক চিহ্ন (প্রিসিশন)')}</th>
+                </tr></thead>
+                <tbody>
+                  {c.pressure.map((p) => (
+                    <tr key={p.rule + p.horizon}>
+                      <th scope="row">{t(RULES[p.rule])}</th>
+                      <td>{p.horizon === '1-4' ? t('1–4', '১–৪') : t('5–12', '৫–১২')}</td>
+                      <td className="cl-num">{pct(p.recall)}<br /><small className="cl-muted">{t(`of ${n(p.pressureWeeks)} pressure weeks`, `${n(p.pressureWeeks)}টি চাপের সপ্তাহের মধ্যে`)}</small></td>
+                      <td className="cl-num">{pct(p.precision)}<br /><small className="cl-muted">{t(`of ${n(p.flaggedWeeks)} flags`, `${n(p.flaggedWeeks)}টি চিহ্নের মধ্যে`)}</small></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
 
-        <Card title="Last evaluated">
-          <p className="app-note">Pending — evaluation runs Dec 19–20.</p>
+        <Card title={t('Known limits', 'জানা সীমাবদ্ধতা')}>
+          <ul className="app-list">{LIMITS.map((l) => <li key={l.en}>{t(l)}</li>)}</ul>
         </Card>
+
+        <Card title={t('Last evaluated', 'শেষ মূল্যায়ন')}>
+          {measured
+            ? <p className="app-note">
+                {formatDate(c.evaluatedAt!, { lang })} · {t('engine commit', 'ইঞ্জিন কমিট')} <code>{c.commit}</code>
+                {c.engineClean === false && ` · ${t('engine had uncommitted changes at the run', 'মূল্যায়নের সময় ইঞ্জিনে অসংরক্ষিত পরিবর্তন ছিল')}`}
+              </p>
+            : <p className="app-note">{pending}</p>}
+        </Card>
+      </>
+    );
+  };
+
+  return (
+    <>
+      <Toolbar synthetic lang={lang} onLangChange={setLang} title={<ModeSwitch />} />
+      <main className="app-page">
+        <div className="cl-pagehead">
+          <div>
+            <h1 className="large-title"><T>Model card</T></h1>
+            <p className="cl-pagehead__sub">{t('How the forecast is built and checked', 'পূর্বাভাস কীভাবে তৈরি ও যাচাই করা হয়')}</p>
+          </div>
+          <SyntheticBadge variant="synthetic" />
+        </div>
+        {body()}
       </main>
     </>
   );

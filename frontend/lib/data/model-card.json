@@ -1,0 +1,121 @@
+{
+  "synthetic": true,
+  "evaluatedAt": "2026-12-18",
+  "commit": "f964a90",
+  "engineClean": true,
+  "seeds": [
+    10000,
+    10199
+  ],
+  "borrowers": 40000,
+  "weeks": 2160000,
+  "forecastPoints": 19440000,
+  "dataStart": "2025-12-01",
+  "dataEnd": "2026-12-13",
+  "models": [
+    {
+      "id": "recent_median",
+      "kind": "baseline",
+      "version": null
+    },
+    {
+      "id": "seasonal_naive_event",
+      "kind": "baseline",
+      "version": null
+    },
+    {
+      "id": "residual_quantile_p50",
+      "kind": "quantile",
+      "version": "0.1"
+    }
+  ],
+  "accuracy": [
+    {
+      "modelId": "recent_median",
+      "horizon": "1-4",
+      "metric": "mae_bdt",
+      "value": 2993.71
+    },
+    {
+      "modelId": "recent_median",
+      "horizon": "5-12",
+      "metric": "mae_bdt",
+      "value": 3075.91
+    },
+    {
+      "modelId": "seasonal_naive_event",
+      "horizon": "1-4",
+      "metric": "mae_bdt",
+      "value": 3020.77
+    },
+    {
+      "modelId": "seasonal_naive_event",
+      "horizon": "5-12",
+      "metric": "mae_bdt",
+      "value": 3096.87
+    },
+    {
+      "modelId": "residual_quantile_p50",
+      "horizon": "1-4",
+      "metric": "mae_bdt",
+      "value": 3020.77
+    },
+    {
+      "modelId": "residual_quantile_p50",
+      "horizon": "5-12",
+      "metric": "mae_bdt",
+      "value": 3096.87
+    }
+  ],
+  "calibration": [
+    {
+      "quantile": "p25",
+      "target": 0.75,
+      "observed": 0.68
+    },
+    {
+      "quantile": "p50",
+      "target": 0.5,
+      "observed": 0.485
+    },
+    {
+      "quantile": "p75",
+      "target": 0.25,
+      "observed": 0.282
+    }
+  ],
+  "pressure": [
+    {
+      "rule": "p25",
+      "horizon": "1-4",
+      "recall": 0.832,
+      "precision": 0.446,
+      "pressureWeeks": 2022429,
+      "flaggedWeeks": 3774849
+    },
+    {
+      "rule": "p25",
+      "horizon": "5-12",
+      "recall": 0.848,
+      "precision": 0.455,
+      "pressureWeeks": 3333168,
+      "flaggedWeeks": 6211096
+    },
+    {
+      "rule": "recent_median",
+      "horizon": "1-4",
+      "recall": 0.682,
+      "precision": 0.666,
+      "pressureWeeks": 2022429,
+      "flaggedWeeks": 2072309
+    },
+    {
+      "rule": "recent_median",
+      "horizon": "5-12",
+      "recall": 0.711,
+      "precision": 0.644,
+      "pressureWeeks": 3333168,
+      "flaggedWeeks": 3681421
+    }
+  ]
+}

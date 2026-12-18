@@ -402,3 +402,50 @@ class WeekReplay(CamelModel):
 
 class DemoReset(CamelModel):
     borrowers: int
+
+
+class ModelOut(CamelModel):
+    id: Literal["recent_median", "seasonal_naive_event", "residual_quantile_p50"]
+    kind: Literal["baseline", "quantile"]
+    version: str | None = None
+
+
+class AccuracyOut(CamelModel):
+    model_id: str
+    horizon: Literal["1-4", "5-12"]
+    metric: Literal["mae_bdt"]  # mean absolute error of weekly business income, taka
+    value: float
+
+
+class CalibrationOut(CamelModel):
+    quantile: Literal["p25", "p50", "p75"]
+    target: float  # share of held-out weeks that should have actual income above the quantile
+    observed: float  # share that did
+
+
+class PressureOut(CamelModel):
+    rule: Literal["p25", "recent_median"]  # forecast compared with the week's deductions
+    horizon: Literal["1-4", "5-12"]
+    recall: float | None  # None when there was nothing to measure
+    precision: float | None
+    pressure_weeks: int  # held-out weeks that were short of cash
+    flagged_weeks: int  # held-out weeks the rule flagged
+
+
+class ModelCardOut(CamelModel):
+    """Measured on synthetic borrowers only (eval/results.json). evaluated_at None = evaluation pending."""
+
+    synthetic: bool
+    evaluated_at: datetime.date | None
+    commit: str | None  # engine code commit the evaluation ran on
+    engine_clean: bool | None  # False if app/engine had uncommitted changes at the run
+    seeds: list[int] | None  # [first, last] pre-registered eval seed
+    borrowers: int
+    weeks: int
+    forecast_points: int
+    data_start: datetime.date | None
+    data_end: datetime.date | None
+    models: list[ModelOut]
+    accuracy: list[AccuracyOut]
+    calibration: list[CalibrationOut]
+    pressure: list[PressureOut]

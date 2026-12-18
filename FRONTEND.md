@@ -74,7 +74,7 @@ A deployed, clickable, static walkthrough of the core user flow for one syntheti
 | 8 | Decision | Approve / Modify / Decline with reason codes; link to the override log panel. |
 | 9 | Early warning | A "new week uploaded" state with a Bangla alert. |
 | 10 | Passport | Borrower field picker, QR code, access log, revoked state. |
-| 11 | Model card | Layout only, values clearly marked **"Illustrative — evaluation runs Dec 19–20"**. Never show invented results as real. |
+| 11 | Model card | Loads `GET /model-card`: results measured once on pre-registered synthetic seeds, labelled synthetic, "Evaluation pending" without them. Never show invented results as real. |
 | — | Privacy mode | Global toggle working on fixture data (pure string masking, no logic beyond display). |
 
 ### 2.3 Guided tour bar
@@ -304,7 +304,7 @@ Copy rules: never write "risk score", "creditworthy", "will default", "probabili
 
 Content blocks:
 
-1. **What we forecast:** weekly net cash inflow, 1–12 week horizons; 13–52 weeks only as illustrative scenarios.
+1. **What we forecast:** weekly business income, 1–12 week horizons; 13–52 weeks only as illustrative scenarios.
 2. **Data:** period, borrowers, weeks, share real vs synthetic (badge), how held-out weeks were chosen.
 3. **Models:** baseline(s) and quantile model, with version.
 4. **Accuracy table:** error metric for each model per horizon bucket (1–4, 5–12), lower is better, best cell highlighted.
@@ -312,7 +312,7 @@ Content blocks:
 6. **Known limits:** short history, no annual seasonality from six months, cash earnings partly unobserved, synthetic borrowers not real-world validation.
 7. **Last evaluated:** date and commit hash.
 
-Data arrives from the backend as one JSON document (§8.2). Until Dec 19–20 evaluation, the page shows "Evaluation pending" for each metric.
+Data arrives from the backend as one JSON document (§8.2), written once by `python -m eval.run` (`backend/eval/README.md`). Without it the page shows "Evaluation pending" for each metric. A sixth table reports repayment-pressure weeks caught (recall) and correct flags (precision) for the P25 rule against the recent-median baseline.
 
 ### 6.5 Officer override log — NEW
 
@@ -603,12 +603,17 @@ interface PassportShare { id: string; token: string; fields: string[];
   createdAt: string; expiresAt: string; revokedAt?: string;
   accessLog: { at: string; viewer?: string }[] }
 
-interface ModelCard { evaluatedAt?: string; commit?: string; dataNote: string;
-  synthetic: boolean; borrowers: number; weeks: number;
-  models: { id: string; name: string; kind: 'baseline' | 'quantile' }[];
-  accuracy: { modelId: string; horizon: '1-4' | '5-12'; metric: string; value: number }[];
+// Synthetic evaluation only (backend/eval/results.json). evaluatedAt null = pending: show no numbers.
+interface ModelCard { synthetic: boolean; evaluatedAt: string | null; commit: string | null;
+  engineClean: boolean | null;              // false = app/engine had uncommitted changes at the run
+  seeds: [number, number] | null;           // first and last pre-registered eval seed
+  borrowers: number; weeks: number; forecastPoints: number; dataStart: string | null; dataEnd: string | null;
+  models: { id: 'recent_median' | 'seasonal_naive_event' | 'residual_quantile_p50'; kind: 'baseline' | 'quantile'; version?: string }[];
+  accuracy: { modelId: string; horizon: '1-4' | '5-12'; metric: 'mae_bdt'; value: number }[];
+  // share of held-out weeks with actual income ABOVE the quantile (0–1): target 0.75 / 0.5 / 0.25
   calibration: { quantile: 'p25' | 'p50' | 'p75'; target: number; observed: number }[];
-  limits: string[] }
+  pressure: { rule: 'p25' | 'recent_median'; horizon: '1-4' | '5-12'; recall: number | null; precision: number | null;
+    pressureWeeks: number; flaggedWeeks: number }[] }   // model names, notes and limits are page text (EN/BN)
 ```
 
 ### 8.3 Endpoints the frontend expects (proposed; backend owns the final shape)
@@ -643,7 +648,7 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET/PUT | `/policy` | Policy settings. GET returns the latest `PolicySettings` (defaults if none stored); PUT appends a new version (body: `PolicySettings` without `version`, `createdAt`; min ≤ max, else `VALIDATION_ERROR` 422) and applies to new assessments only |
 | POST | `/passport/shares` · DELETE `/passport/shares/{id}` | Passport controls |
 | GET | `/p/{token}` | Public Passport |
-| GET | `/model-card` | Model card |
+| GET | `/model-card` | Model card. 200 `ModelCard` from `backend/eval/results.json`; without that file, a pending card (`evaluatedAt: null`, empty `accuracy`/`calibration`/`pressure`). No borrower data, public |
 | POST | `/demo/replay-week` → `WeekReplay` · POST `/demo/reset` → `{ borrowers }` | Demo controls. 404 unless the API has `DEMO_CONTROLS=1`. Replay adds Rina's prepared synthetic week (the 17th, held back by the seed) through the parser; `WEEK_ALREADY_ADDED` 409 the second time, `DEMO_NOT_SEEDED` 409 without her statement. Reset deletes every row and loads the seed again. |
 
 With statement consent withdrawn, the transactions, evidence-map, page and image endpoints and PATCH return `CONSENT_WITHDRAWN` 403 ("Statement consent was withdrawn.").

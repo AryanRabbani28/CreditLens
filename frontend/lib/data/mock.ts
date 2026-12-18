@@ -5,6 +5,9 @@ import {
 import { parseSummary } from '@/lib/mock';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
+// ponytail: saved GET /model-card response for the measured synthetic run; re-save it if backend/eval/results.json changes
+import modelCardFixture from './model-card.json';
+import { ModelCardSchema } from './types';
 import type {
   Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, Alert, PolicySettings,
   ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction, WeekReplay,
@@ -447,6 +450,9 @@ export const mockSource: DataSource = {
     if (matchId !== MOCK_MATCH) throw new ApiError(404, 'MATCH_NOT_FOUND', 'Candidate match not found.', { id: matchId });
     mockMatch = action === 'undo' ? undefined : { action, at: new Date().toISOString() };
     return rinaReconciliation();
+  },
+  async getModelCard() {
+    return ModelCardSchema.parse(modelCardFixture);
   },
   pageImageUrl: () => undefined, // the viewer draws the synthetic page
 };

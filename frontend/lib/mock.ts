@@ -22,19 +22,6 @@ export const declarations = [
   { id: 'd4', title: 'Other household income', detail: 'BDT 2,000 / week · husband, day labour' },
 ];
 
-export const modelCard = {
-  models: [
-    { id: 'baseline', name: 'Recent median / event-aligned seasonal naive', kind: 'Baseline' },
-    { id: 'residual_quantile', name: 'Residual quantile (residual_quantile 0.1)', kind: 'Quantile model' },
-  ],
-  limits: [
-    'Short history: about 16 weeks per borrower.',
-    'No annual seasonality can be learned from six months of records.',
-    'Cash earnings are partly unobserved; declared values carry the borrower’s own estimate.',
-    'Synthetic borrowers are not real-world validation.',
-  ],
-};
-
 /** A statement row as a drawer source. */
 export const rowSrc = (i: number, n: number): EvidenceSource => {
   const r = statementPage.rows[i];

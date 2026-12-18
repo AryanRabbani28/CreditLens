@@ -133,15 +133,6 @@ export const reconciliation = {
   ],
 };
 
-export const calibration = {
-  illustrative: true,
-  rows: [
-    { quantile: 'P25', target: 75, observed: 74 },
-    { quantile: 'P50', target: 50, observed: 53 },
-    { quantile: 'P75', target: 25, observed: 21 },
-  ],
-};
-
 export const alert = {
   id: 'a1', type: 'falling_inflows', triggeredAt: '2026-12-04T15:05:00',
   titleBn: 'আয় কমে যাচ্ছে', titleEn: 'Falling inflows',
