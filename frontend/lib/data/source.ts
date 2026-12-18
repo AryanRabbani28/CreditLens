@@ -1,6 +1,6 @@
 import type {
   Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
-  EvidenceMap, ForecastResponse, Ledger, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
+  EvidenceMap, ForecastResponse, Ledger, ReconAction, Reconciliation, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
 import { mockSource } from './mock';
@@ -32,6 +32,10 @@ export interface DataSource {
   getEvidenceMap(id: string): Promise<EvidenceMap>;
   /** Seeded halkhata pages and their entries, all declared. CONSENT_WITHDRAWN 403 after ledger consent is revoked. */
   getLedger(id: string): Promise<Ledger>;
+  /** Candidate duplicates (best first) and the reconciled income over the ledger's dates. */
+  getReconciliation(id: string): Promise<Reconciliation>;
+  /** Appends an officer action; returns the whole reconciliation. ALREADY_MATCHED 409 if a side is confirmed elsewhere. */
+  decideMatch(matchId: string, action: ReconAction): Promise<Reconciliation>;
   /** Image for <img src>. `masked: false` is the raw page and must never be used in privacy mode. undefined = draw the synthetic page. */
   pageImageUrl(page: StatementPage, masked: boolean): string | undefined;
 }

@@ -313,3 +313,55 @@ class LedgerEntryOut(CamelModel):
 class LedgerOut(CamelModel):
     photos: list[LedgerPhotoOut]
     entries: list[LedgerEntryOut]
+
+
+class ReasonOut(CamelModel):
+    en: str
+    bn: str
+
+
+class ReconDigitalSide(CamelModel):
+    id: str
+    date: datetime.date
+    amount: float  # taka
+    direction: Literal["in", "out"]
+    description: str
+    provenance: Literal["observed"]
+    source: dict[str, Any]  # SourceRef (statement_row)
+
+
+class ReconLedgerSide(CamelModel):
+    id: str
+    n: int
+    date: datetime.date
+    amount: float  # taka
+    type: Literal["income", "expense", "credit_given", "repayment_received"]
+    note: str | None
+    provenance: Literal["declared"]
+    source: dict[str, Any]  # SourceRef (ledger_entry)
+
+
+class ReconCandidate(CamelModel):
+    id: str
+    score: float
+    days_apart: int
+    reasons: list[ReasonOut]
+    digital: ReconDigitalSide
+    ledger: ReconLedgerSide
+    status: Literal["pending", "confirmed", "rejected"]
+    decided_by: str | None
+    decided_at: datetime.datetime | None
+
+
+class ReconSummary(CamelModel):
+    date_from: datetime.date
+    date_to: datetime.date
+    digital_income: TracedValue
+    ledger_income: TracedValue
+    confirmed_duplicates: TracedValue
+    reconciled_income: TracedValue
+
+
+class Reconciliation(CamelModel):
+    candidates: list[ReconCandidate]
+    summary: ReconSummary | None

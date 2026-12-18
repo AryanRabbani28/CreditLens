@@ -13,17 +13,6 @@ export const REASONS = [
 
 export const policyDefaults = { capPct: '15', bufferPct: '12.5', minInstalment: '500', maxInstalment: '3000', maxShiftPct: '40', tenorMin: '26', tenorMax: '52' };
 
-type ReconLine = { key: string; label: string; value?: number; text?: string };
-const base = [
-  { key: 'digital', label: 'Digital income records', value: 6350 },
-  { key: 'ledger', label: 'Ledger income (photographed pages)', value: 5000 },
-];
-export const reconSummary: Record<'pending' | 'confirmed' | 'rejected', ReconLine[]> = {
-  pending: [...base, { key: 'dup', label: 'Possible duplicate, same payment in both', text: 'Awaiting officer review' }, { key: 'total', label: 'Reconciled income estimate', text: 'Pending' }],
-  confirmed: [...base, { key: 'dup', label: 'Confirmed duplicate, same payment in both', value: -1500 }, { key: 'total', label: 'Reconciled income estimate', value: 9850 }],
-  rejected: [...base, { key: 'dup', label: 'Duplicate rejected, both entries counted', value: 0 }, { key: 'total', label: 'Reconciled income estimate', value: 11350 }],
-};
-
 export const parseSummary = { pages: 4, rows: 62, warning: 'Running balance mismatch on page 3 row 12' };
 
 export const declarations = [

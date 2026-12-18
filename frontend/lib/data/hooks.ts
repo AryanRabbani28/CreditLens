@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataSource } from './source';
-import type { ConsentScope, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PolicyInput } from './types';
+import type { ConsentScope, ReconAction, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PolicyInput } from './types';
 
 export const useBorrowers = () => useQuery({ queryKey: ['borrowers'], queryFn: () => dataSource.listBorrowers() });
 export const useBorrower = (id: string) => useQuery({ queryKey: ['borrowers', id], queryFn: () => dataSource.getBorrower(id) });
@@ -17,6 +17,7 @@ export const useDeclarations = (id: string) => useQuery({ queryKey: ['declaratio
 export const useTransactions = (id: string) => useQuery({ queryKey: ['transactions', id], queryFn: () => dataSource.listTransactions(id) });
 export const useEvidenceMap = (id: string) => useQuery({ queryKey: ['evidence-map', id], queryFn: () => dataSource.getEvidenceMap(id) });
 export const useLedger = (id: string) => useQuery({ queryKey: ['ledger', id], queryFn: () => dataSource.getLedger(id) });
+export const useReconciliation = (id: string) => useQuery({ queryKey: ['reconciliation', id], queryFn: () => dataSource.getReconciliation(id) });
 export const useStatementPage = (docId?: string, n?: number) =>
   useQuery({ queryKey: ['statement-page', docId, n], queryFn: () => dataSource.getStatementPage(docId!, n!), enabled: docId !== undefined && n !== undefined });
 
@@ -83,4 +84,12 @@ export function useUploadStatement(id: string) {
   };
   const reset = () => { setError(undefined); setData(undefined); };
   return { upload, isPending, error, data, reset };
+}
+
+export function useDecideMatch(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ matchId, action }: { matchId: string; action: ReconAction }) => dataSource.decideMatch(matchId, action),
+    onSuccess: (data) => qc.setQueryData(['reconciliation', id], data),
+  });
 }

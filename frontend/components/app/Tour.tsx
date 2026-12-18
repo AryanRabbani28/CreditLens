@@ -7,7 +7,7 @@ const TOUR = [
   { path: '/officer', title: 'Portfolio', caption: 'Each borrower has a status, never a score. Rina is on Watch: open her profile.' },
   { path: '/officer/borrowers/rina/intake', title: 'Consent & intake', caption: 'Consent first, then bKash statements, ledger photos and declarations. Nothing is uploaded in this mockup.' },
   { path: '/officer/borrowers/rina/evidence', title: 'Evidence Map', caption: 'Click any figure to see the statement row or ledger photo behind it.' },
-  { path: '/officer/borrowers/rina/reconcile', title: 'Reconciliation', caption: 'The same BDT 1,500 payment is in both sources. The officer confirms it, so it is counted once.' },
+  { path: '/officer/borrowers/rina/reconcile', title: 'Reconciliation', caption: 'Some payments appear in both the ledger and bKash. The officer confirms each one, so it is counted once.' },
   { path: '/officer/borrowers/rina/assessment', title: 'Forecast & affordability', caption: 'The cautious P25 estimate, not the median, drives the instalment. Every bar opens its evidence.' },
   { path: '/officer/borrowers/rina/schedule', title: 'Schedule', caption: 'Same loan, same total: the fitted schedule moves money away from weeks where the instalment is above cautious capacity.' },
   { path: '/officer/borrowers/rina/decision', title: 'Decision', caption: 'The officer decides. Modify or Decline needs a reason, and every decision lands in the override log.' },

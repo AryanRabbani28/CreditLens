@@ -252,3 +252,20 @@ class LedgerEntry(Base):
     marker_x: Mapped[float]  # 0-1 of the photo width
     marker_y: Mapped[float]
     provenance: Mapped[str] = mapped_column(default="declared")
+
+
+class ReconciliationAction(Base):
+    # Append-only officer decisions on a candidate match; the latest one per match is its status (undo = pending).
+    __tablename__ = "reconciliation_actions"
+    __table_args__ = (
+        CheckConstraint("action IN ('confirm', 'reject', 'undo')", name="ck_reconciliation_actions_action"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)  # also the order of actions
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    match_id: Mapped[str]  # "<ledger entry id>:<transaction id>"
+    ledger_entry_id: Mapped[str] = mapped_column(ForeignKey("ledger_entries.id"))
+    transaction_id: Mapped[str] = mapped_column(ForeignKey("transactions.id"))
+    action: Mapped[str]
+    by: Mapped[str]
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

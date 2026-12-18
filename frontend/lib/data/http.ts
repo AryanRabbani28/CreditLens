@@ -3,7 +3,7 @@ import { ApiError } from './errors';
 import type { DataSource } from './source';
 import {
   AffordabilitySchema, BorrowerSummarySchema, ConsentRecordSchema, DecisionSchema, DeclarationSchema, DocumentSummarySchema,
-  EvidenceMapSchema, ForecastResponseSchema, LedgerSchema, PolicySettingsSchema, ScheduleResultSchema, StatementPageSchema, TransactionSchema,
+  EvidenceMapSchema, ForecastResponseSchema, LedgerSchema, ReconciliationSchema, PolicySettingsSchema, ScheduleResultSchema, StatementPageSchema, TransactionSchema,
 } from './types';
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
@@ -78,5 +78,8 @@ export const httpSource: DataSource = {
   getStatementPage: (docId, n) => request(`/documents/${encodeURIComponent(docId)}/pages/${n}`, StatementPageSchema),
   getEvidenceMap: (id) => request(`${b(id)}/evidence-map`, EvidenceMapSchema),
   getLedger: (id) => request(`${b(id)}/ledger`, LedgerSchema),
+  getReconciliation: (id) => request(`${b(id)}/reconciliation`, ReconciliationSchema),
+  decideMatch: (matchId, action) =>
+    request(`/reconciliation/${encodeURIComponent(matchId)}`, ReconciliationSchema, { method: 'POST', body: { action } }),
   pageImageUrl: (page, masked) => BASE + page.imageUrl + (masked ? '' : '?masked=false'),
 };

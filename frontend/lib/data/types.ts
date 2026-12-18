@@ -129,6 +129,40 @@ export type LedgerEntry = z.infer<typeof LedgerEntrySchema>;
 export const LedgerSchema = z.object({ photos: z.array(LedgerPhotoSchema), entries: z.array(LedgerEntrySchema) });
 export type Ledger = z.infer<typeof LedgerSchema>;
 
+// Reconciliation: candidate duplicates between ledger lines and bKash rows. Nothing merges until the officer confirms.
+export const ReconStatusSchema = z.enum(['pending', 'confirmed', 'rejected']);
+export type ReconStatus = z.infer<typeof ReconStatusSchema>;
+export type ReconAction = 'confirm' | 'reject' | 'undo';
+
+export const ReconCandidateSchema = z.looseObject({
+  id: z.string(),
+  score: z.number(), // ranks candidates; not a probability
+  daysApart: z.number(),
+  reasons: z.array(z.object({ en: z.string(), bn: z.string() })),
+  digital: z.looseObject({
+    id: z.string(), date: z.string(), amount: z.number(), direction: z.enum(['in', 'out']), description: z.string(),
+    provenance: z.literal('observed'), source: StatementRowRefSchema,
+  }),
+  ledger: z.looseObject({
+    id: z.string(), n: z.number(), date: z.string(), amount: z.number(), type: LedgerEntrySchema.shape.type,
+    note: z.string().nullable(), provenance: z.literal('declared'), source: SourceRefSchema,
+  }),
+  status: ReconStatusSchema,
+  decidedBy: z.string().nullable(),
+  decidedAt: z.string().nullable(),
+});
+export type ReconCandidate = z.infer<typeof ReconCandidateSchema>;
+
+export const ReconciliationSchema = z.object({
+  candidates: z.array(ReconCandidateSchema),
+  summary: z.object({
+    dateFrom: z.string(), dateTo: z.string(),
+    digitalIncome: TracedValueSchema, ledgerIncome: TracedValueSchema,
+    confirmedDuplicates: TracedValueSchema, reconciledIncome: TracedValueSchema,
+  }).nullable(), // null when the borrower has no ledger pages
+});
+export type Reconciliation = z.infer<typeof ReconciliationSchema>;
+
 export const StatementPageSchema = z.looseObject({
   documentId: z.string(),
   page: z.number(),

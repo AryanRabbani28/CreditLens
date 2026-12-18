@@ -23,6 +23,7 @@ from app.routers import (
     evidence,
     ledger,
     policy,
+    reconciliation,
 )
 
 
@@ -44,6 +45,7 @@ app.include_router(policy.router)
 app.include_router(assessment.router)
 app.include_router(evidence.router)
 app.include_router(ledger.router)
+app.include_router(reconciliation.router)
 app.include_router(decisions.router)
 logger = logging.getLogger("creditlens")
 

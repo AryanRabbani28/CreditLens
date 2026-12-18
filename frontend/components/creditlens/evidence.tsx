@@ -8,7 +8,7 @@ import { Banner } from './feedback';
 import { statementPage as syntheticPage, type StatementRow } from './fixtures';
 import { useLedger, useStatementPage } from '@/lib/data/hooks';
 import { dataSource } from '@/lib/data/source';
-import type { Declaration, LedgerEntry, SourceRef, TracedValue } from '@/lib/data/types';
+import type { Declaration, LedgerEntry, ReconCandidate, SourceRef, TracedValue } from '@/lib/data/types';
 
 /** What the viewer draws; the Reconcile screen still passes fixture entries until its slice lands. */
 export type ViewerEntry = Pick<LedgerEntry, 'id' | 'n' | 'date' | 'amount' | 'type' | 'marker'> & { note?: string | null };
@@ -326,57 +326,60 @@ export function EvidenceLedger({ borrowerId, refs, height = 460 }: { borrowerId:
 
 // ---------------- ReconcileMatch ----------------
 export interface ReconcileMatchProps {
-  match: {
-    id: string; score: number; reasons: string[];
-    digital: { date: string; amount: number; desc: string; row: number };
-    ledger: { date: string; amount: number; note: string; entry: number };
-  };
-  state?: 'pending' | 'confirmed' | 'rejected' | 'skipped';
-  onDecide?: (s: 'confirmed' | 'rejected' | 'skipped') => void;
+  match: ReconCandidate;
+  /** Skip is the officer's "decide later"; it is not stored. */
+  skipped?: boolean;
+  busy?: boolean;
+  onDecide?: (a: 'confirm' | 'reject' | 'skip') => void;
   onUndo?: () => void;
   onOpenRow?: () => void;
   onOpenPhoto?: () => void;
 }
 /** One candidate match between a ledger entry and a digital record. Nothing is auto-merged: the officer decides. */
-export function ReconcileMatch({ match, state, onDecide, onUndo, onOpenRow, onOpenPhoto }: ReconcileMatchProps) {
-  const [inner, setInner] = React.useState<'pending' | 'confirmed' | 'rejected' | 'skipped'>('pending');
-  const st = state ?? inner;
-  const decide = (s: 'confirmed' | 'rejected' | 'skipped') => { setInner(s); onDecide?.(s); };
-  const undo = () => { setInner('pending'); onUndo?.(); };
+export function ReconcileMatch({ match, skipped, busy, onDecide, onUndo, onOpenRow, onOpenPhoto }: ReconcileMatchProps) {
+  const lang = useLang();
+  const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
+  const st = match.status === 'pending' && skipped ? 'skipped' : match.status;
+  const amount = formatBDT(match.ledger.amount, { lang });
   return (
     <article className={cx('cl-match', `is-${st}`)}>
       <header className="cl-match__head">
-        <h3 className="cl-match__title">Possible duplicate</h3>
-        <span className="cl-score" title="Match score from amount, date, direction and note clues">Match {match.score.toFixed(2)}</span>
+        <h3 className="cl-match__title">{t('Possible duplicate', 'সম্ভাব্য ডুপ্লিকেট')}</h3>
+        <span className="cl-score" title={t('Ranks candidates by amount, date, direction and note clues. Not a probability.', 'পরিমাণ, তারিখ, দিক ও নোট দেখে সাজানো। এটি সম্ভাবনা নয়।')}>{t('Match', 'মিল')} {match.score.toFixed(2)}</span>
       </header>
       <div className="cl-match__pair">
         <div className="cl-match__side">
-          <ProvenanceTag kind="observed" source="statement" />
-          <div className="cl-match__amt">{formatBDT(match.digital.amount)}</div>
-          <div className="cl-match__meta">{formatDate(match.digital.date)} · {match.digital.desc}</div>
-          <button type="button" className="cl-link" onClick={onOpenRow}>Open statement row {match.digital.row + 1}</button>
+          <ProvenanceTag kind="observed" source={t('statement', 'স্টেটমেন্ট')} lang={lang} />
+          <div className="cl-match__amt">{formatBDT(match.digital.amount, { lang })}</div>
+          <div className="cl-match__meta">{formatDate(match.digital.date, { lang })} · <Masked value={match.digital.description} kind="text" /></div>
+          <button type="button" className="cl-link" onClick={onOpenRow}>{t(`Open statement row ${match.digital.source.rowIndex + 1}`, `স্টেটমেন্টের সারি ${match.digital.source.rowIndex + 1} খুলুন`)}</button>
         </div>
         <span className="cl-match__swap" aria-hidden><ArrowLeftRight size={16} strokeWidth={1.9} /></span>
         <div className="cl-match__side">
-          <ProvenanceTag kind="declared" source="ledger" />
-          <div className="cl-match__amt">{formatBDT(match.ledger.amount)}</div>
-          <div className="cl-match__meta">{formatDate(match.ledger.date)} · <span className="cl-bn">{match.ledger.note}</span></div>
-          <button type="button" className="cl-link" onClick={onOpenPhoto}>Open photo, entry {match.ledger.entry}</button>
+          <ProvenanceTag kind="declared" source={t('ledger', 'খাতা')} lang={lang} />
+          <div className="cl-match__amt">{amount}</div>
+          <div className="cl-match__meta">{formatDate(match.ledger.date, { lang })}{match.ledger.note && <> · <span className="cl-bn">{match.ledger.note}</span></>}</div>
+          <button type="button" className="cl-link" onClick={onOpenPhoto}>{t(`Open photo, entry ${match.ledger.n}`, `ছবি খুলুন, এন্ট্রি ${match.ledger.n}`)}</button>
         </div>
       </div>
       <ul className="cl-match__why">
-        {match.reasons.map((r) => <li key={r}><Check size={14} strokeWidth={2.4} aria-hidden />{r}</li>)}
+        {match.reasons.map((r) => <li key={r.en}><Check size={14} strokeWidth={2.4} aria-hidden />{lang === 'bn' ? r.bn : r.en}</li>)}
       </ul>
       {st === 'pending' ? (
         <footer className="cl-match__actions">
-          <Button variant="filled" onClick={() => decide('confirmed')}>Confirm duplicate</Button>
-          <Button variant="gray" onClick={() => decide('rejected')}>Not a duplicate</Button>
-          <Button variant="plain" onClick={() => decide('skipped')}>Skip</Button>
+          <Button variant="filled" disabled={busy} onClick={() => onDecide?.('confirm')}>{t('Confirm duplicate', 'ডুপ্লিকেট নিশ্চিত করুন')}</Button>
+          <Button variant="gray" disabled={busy} onClick={() => onDecide?.('reject')}>{t('Not a duplicate', 'ডুপ্লিকেট নয়')}</Button>
+          <Button variant="plain" disabled={busy} onClick={() => onDecide?.('skip')}>{t('Skip', 'পরে দেখব')}</Button>
         </footer>
       ) : (
         <footer className="cl-match__done" role="status">
-          <span>{st === 'confirmed' ? 'Confirmed duplicate · BDT 1,500 counted once' : st === 'rejected' ? 'Marked not a duplicate · both entries counted' : 'Skipped · decide later'}</span>
-          <Button size="sm" variant="plain" icon={Undo2} onClick={undo}>Undo</Button>
+          <span>
+            {st === 'confirmed' ? t(`Confirmed duplicate · ${amount} counted once`, `ডুপ্লিকেট নিশ্চিত · ${amount} একবার গোনা হয়েছে`)
+              : st === 'rejected' ? t('Marked not a duplicate · both entries counted', 'ডুপ্লিকেট নয় · দুটোই গোনা হয়েছে')
+              : t('Skipped · decide later', 'বাদ রাখা হয়েছে · পরে ঠিক করুন')}
+            {match.decidedAt && st !== 'skipped' && ` · ${match.decidedBy} · ${formatDate(match.decidedAt, { lang })}`}
+          </span>
+          <Button size="sm" variant="plain" icon={Undo2} disabled={busy} onClick={onUndo}>{t('Undo', 'ফিরিয়ে নিন')}</Button>
         </footer>
       )}
     </article>

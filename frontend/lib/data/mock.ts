@@ -6,7 +6,7 @@ import { parseSummary } from '@/lib/mock';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import type {
-  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, PolicySettings,
+  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, PolicySettings,
   ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction,
 } from './types';
 
@@ -55,6 +55,41 @@ const modelRef = (modelId: string, version: string, assumptions: string[], input
 const DOC = 'mock-statement';
 const rowRef = (row: number): StatementRowRef => ({ kind: 'statement_row', documentId: DOC, page: 1, rowIndex: row, bbox: statementPage.rows[row].bbox });
 const instalmentRow = rowRef(3);
+
+// ---- reconciliation: the fixture story, bKash 6,350 + ledger 5,000 − confirmed 1,500 = 9,850 ----
+const MOCK_MATCH = 'l2:t2';
+let mockMatch: { action: Exclude<ReconAction, 'undo'>; at: string } | undefined;
+
+function rinaReconciliation(): Reconciliation {
+  const digital = txs.filter((t) => t.direction === 'in' && t.category === 'business_income');
+  const income = rinaLedger.entries.filter((e) => e.type === 'income');
+  const ledgerRef = (e: Ledger['entries'][number]): SourceRef => ({ kind: 'ledger_entry', photoId: e.photoId, entryId: e.id, marker: e.marker });
+  const t = txs.find((x) => x.id === 't2')!;
+  const e = rinaLedger.entries.find((x) => x.id === 'l2')!;
+  const status = mockMatch ? (mockMatch.action === 'confirm' ? 'confirmed' : 'rejected') : 'pending';
+  const candidate: ReconCandidate = {
+    id: MOCK_MATCH, score: 1, daysApart: 0, status, decidedBy: mockMatch ? 'officer' : null, decidedAt: mockMatch?.at ?? null,
+    reasons: [
+      { en: 'Same amount (BDT 1,500)', bn: 'একই পরিমাণ (BDT ১,৫০০)' }, { en: 'Same date', bn: 'একই তারিখ' },
+      { en: 'Same direction (money in)', bn: 'একই দিক (টাকা এসেছে)' }, { en: 'Ledger note mentions bKash', bn: 'খাতার নোটে বিকাশ লেখা আছে' },
+    ],
+    digital: { id: t.id, date: t.date, amount: t.amount, direction: t.direction, description: t.description, provenance: 'observed', source: t.source },
+    ledger: { id: e.id, n: e.n, date: e.date, amount: e.amount, type: e.type, note: e.note, provenance: 'declared', source: ledgerRef(e) },
+  };
+  const sum = (xs: { amount: number }[]) => xs.reduce((a, x) => a + x.amount, 0);
+  const dup = status === 'confirmed' ? e.amount : 0;
+  const digitalRefs = digital.map((x) => x.source), ledgerRefs = income.map(ledgerRef);
+  return {
+    candidates: [candidate],
+    summary: {
+      dateFrom: rinaLedger.entries[0].date, dateTo: rinaLedger.entries.at(-1)!.date,
+      digitalIncome: { value: sum(digital), unit: 'BDT', provenance: 'observed', refs: digitalRefs },
+      ledgerIncome: { value: sum(income), unit: 'BDT', provenance: 'declared', refs: ledgerRefs },
+      confirmedDuplicates: { value: dup, unit: 'BDT', provenance: 'inferred', refs: dup ? [t.source, ledgerRef(e)] : [] },
+      reconciledIncome: { value: sum(digital) + sum(income) - dup, unit: 'BDT', provenance: 'inferred', refs: [...digitalRefs, ...ledgerRefs] },
+    },
+  };
+}
 
 function rinaAffordability(): Affordability {
   const refsByKey: Record<string, SourceRef[]> = {
@@ -327,6 +362,15 @@ export const mockSource: DataSource = {
   async getLedger(id) {
     requireBorrower(id);
     return id === RINA ? rinaLedger : { photos: [], entries: [] };
+  },
+  async getReconciliation(id) {
+    requireBorrower(id);
+    return id === RINA ? rinaReconciliation() : { candidates: [], summary: null };
+  },
+  async decideMatch(matchId, action) {
+    if (matchId !== MOCK_MATCH) throw new ApiError(404, 'MATCH_NOT_FOUND', 'Candidate match not found.', { id: matchId });
+    mockMatch = action === 'undo' ? undefined : { action, at: new Date().toISOString() };
+    return rinaReconciliation();
   },
   pageImageUrl: () => undefined, // the viewer draws the synthetic page
 };

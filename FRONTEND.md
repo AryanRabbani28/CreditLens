@@ -482,6 +482,26 @@ interface LedgerEntry { id: string; photoId: string; n: number;   // line number
 
 interface Ledger { photos: LedgerPhoto[]; entries: LedgerEntry[] }
 
+interface ReconCandidate {            // same amount and direction, dates at most 2 days apart; nothing merges by itself
+  id: string;                         // "<ledger entry id>:<transaction id>"
+  score: number; daysApart: number;   // score ranks candidates (0–1), it is not a probability
+  reasons: { en: string; bn: string }[];
+  digital: { id: string; date: string; amount: number; direction: 'in' | 'out'; description: string;
+    provenance: 'observed'; source: SourceRef };
+  ledger: { id: string; n: number; date: string; amount: number; type: LedgerEntry['type']; note: string | null;
+    provenance: 'declared'; source: SourceRef };
+  status: 'pending' | 'confirmed' | 'rejected'; decidedBy: string | null; decidedAt: string | null }
+
+interface Reconciliation {
+  candidates: ReconCandidate[];       // best first
+  summary: {                          // over the ledger's dates; null when there are no ledger pages
+    dateFrom: string; dateTo: string;
+    digitalIncome: TracedValue;       // bKash business income, observed
+    ledgerIncome: TracedValue;        // ledger lines of type income, declared
+    confirmedDuplicates: TracedValue; // positive; only confirmed matches whose bKash row is inside the dates
+    reconciledIncome: TracedValue;    // digital + ledger − confirmed duplicates, inferred
+  } | null }
+
 interface Declaration { id: string; borrowerId: string;
   kind: 'household_expense' | 'business_expense' | 'obligation' | 'other_income';
   amount: number; frequency: 'weekly' | 'monthly';
@@ -597,8 +617,8 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | POST | `/borrowers/{id}/declarations` | Expenses, obligations and other household income (body: `Declaration` without `id`, `borrowerId`, `declaredAt`; amount in BDT, at most 2 decimals; `lender` / `remainingInstalments` obligation only, `earner` / `source` other_income only, else `VALIDATION_ERROR` 422); 201 `Declaration`. Append-only |
 | GET | `/borrowers/{id}/declarations` | Declarations, oldest first |
 | GET | `/borrowers/{id}/evidence-map` | `EvidenceMap`: weekly chart, monthly totals, summary figures, coverage. A week is lean when its business income is below 80% of the median week. 200 with `weeksOfRecords: 0` and null summary values when there are no records |
-| GET | `/borrowers/{id}/reconciliation` | Candidate matches + summary |
-| POST | `/reconciliation/{matchId}` (`confirm`/`reject`) | Reconciliation actions |
+| GET | `/borrowers/{id}/reconciliation` | Reconcile screen. 200 `Reconciliation`; `{ candidates: [], summary: null }` without ledger pages. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_WITHDRAWN` 403 (ledger or statement consent revoked) |
+| POST | `/reconciliation/{matchId}` | Body `{ action: 'confirm' \| 'reject' \| 'undo' }`; 200 the whole `Reconciliation`. Append-only officer actions; the latest per match is its status (`undo` → pending). Skip is client-only. Errors: `MATCH_NOT_FOUND` 404, `ALREADY_MATCHED` 409 (`details.matchId`: the bKash row or ledger line is already confirmed in another match), `VALIDATION_ERROR` 422 |
 | GET | `/borrowers/{id}/forecast` | Fan chart; 200 `ForecastResponse`. Under 8 complete weeks of records: `INSUFFICIENT_EVIDENCE` 422 with `details.missing` |
 | GET | `/borrowers/{id}/affordability` | Waterfall / insufficient evidence (200 with `status: 'insufficient_evidence'`, not an error) |
 | GET | `/borrowers/{id}/schedule?principal=&serviceCharge=&tenorWeeks=` | Rigid vs fitted; 200 `ScheduleResult`. Amounts in BDT; first instalment is the Monday after today. Lender policy supplies min/max instalment and max weekly shift. Errors: `BORROWER_NOT_FOUND` 404, `INSUFFICIENT_EVIDENCE` 422 with `details.missing` (same rules as affordability), `VALIDATION_ERROR` 422 (missing terms, principal ≤ 0, tenor outside the policy range) |
