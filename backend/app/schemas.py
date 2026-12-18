@@ -150,6 +150,36 @@ class Affordability(CamelModel):
     policy_version: str
 
 
+class ScheduleWeek(CamelModel):
+    week_start: datetime.date
+    instalment: float  # taka
+    capacity_p25: float  # taka; that week's P25 business income minus the affordability deductions
+    pressure: bool
+
+
+class ScheduleTotals(CamelModel):
+    principal: float
+    service_charge: float
+    total_repayment: float
+    maturity: datetime.date
+
+
+class ScheduleOption(CamelModel):
+    kind: Literal["rigid", "fitted"]
+    weeks: list[ScheduleWeek]
+    totals: ScheduleTotals
+    pressure_weeks: int
+
+
+class ScheduleResult(CamelModel):
+    feasible: bool
+    rigid: ScheduleOption
+    fitted: ScheduleOption | None = None
+    constraints: list[str]
+    message: str | None = None  # set when no schedule within lender limits avoids pressure weeks
+    policy_version: str
+
+
 class CorrectionOut(CamelModel):
     from_: str = Field(alias="from")
     to: str

@@ -539,7 +539,11 @@ interface ScheduleOption { kind: 'rigid' | 'fitted';
   pressureWeeks: number }
 
 interface ScheduleResult { feasible: boolean; rigid: ScheduleOption; fitted?: ScheduleOption;
-  constraints: string[] }
+  constraints: string[];
+  message?: string;        // when not feasible: "No schedule within lender limits avoids pressure weeks. …"
+  policyVersion: string }
+// capacityP25 = that week's P25 business income minus the affordability deductions (expenses, instalments, buffer).
+// fitted is absent when the equal instalment already breaks the lender's min or max instalment.
 
 interface Alert { id: string; type: 'falling_inflows' | 'new_recurring_debt' | 'missed_instalment' | 'stale_records';
   triggeredAt: string; rule: string; refs: SourceRef[];
@@ -586,7 +590,7 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | POST | `/reconciliation/{matchId}` (`confirm`/`reject`) | Reconciliation actions |
 | GET | `/borrowers/{id}/forecast` | Fan chart; 200 `ForecastResponse`. Under 8 complete weeks of records: `INSUFFICIENT_EVIDENCE` 422 with `details.missing` |
 | GET | `/borrowers/{id}/affordability` | Waterfall / insufficient evidence (200 with `status: 'insufficient_evidence'`, not an error) |
-| GET | `/borrowers/{id}/schedule` | Rigid vs fitted |
+| GET | `/borrowers/{id}/schedule?principal=&serviceCharge=&tenorWeeks=` | Rigid vs fitted; 200 `ScheduleResult`. Amounts in BDT; first instalment is the Monday after today. Lender policy supplies min/max instalment and max weekly shift. Errors: `BORROWER_NOT_FOUND` 404, `INSUFFICIENT_EVIDENCE` 422 with `details.missing` (same rules as affordability), `VALIDATION_ERROR` 422 (missing terms, principal ≤ 0, tenor outside the policy range) |
 | POST | `/borrowers/{id}/decisions` | Decision form |
 | GET | `/decisions/overrides` | Override log |
 | GET | `/borrowers/{id}/alerts` | Alerts tab |

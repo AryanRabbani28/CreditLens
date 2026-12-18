@@ -1,10 +1,12 @@
+from datetime import date, timedelta
+from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import get_db
+from app.db import dhaka_today, get_db
 from app.engine.affordability import INSUFFICIENT, affordability
 from app.engine.evidence import (
     monthly_remittances,
@@ -13,13 +15,15 @@ from app.engine.evidence import (
     weekly_series,
 )
 from app.engine.forecast import MIN_HISTORY_WEEKS, MODEL_ID, MODEL_VERSION, forecast
+from app.engine.schedule import fit_schedule
 from app.errors import ApiError
 from app.models import Borrower, Consent, Document, Transaction, TransactionCorrection
 from app.models import Declaration as DeclarationRow
-from app.routers.policy import current_policy
-from app.schemas import Affordability, ForecastResponse, taka
+from app.routers.policy import current_policy, current_settings
+from app.schemas import Affordability, ForecastResponse, ScheduleResult, paisa, taka
 
 Db = Annotated[Session, Depends(get_db)]
+Today = Annotated[date, Depends(dhaka_today)]
 
 HORIZONS = 12
 WITHDRAWN = "Statement consent was withdrawn"
@@ -101,9 +105,8 @@ def _traced(v: dict) -> dict:
     return {**v, "value": taka(v["value"])}
 
 
-@router.get("/{borrower_id}/affordability", response_model=Affordability, response_model_by_alias=True,
-            response_model_exclude_none=True)
-def get_affordability(borrower_id: str, db: Db):
+def assess(db: Session, borrower_id: str) -> tuple[dict, list, bool]:
+    """Affordability engine output (paisa) plus the weekly income series and whether consent was withdrawn."""
     txs, withdrawn = load_transactions(db, borrower_id)
     series = weekly_series(txs)
     declarations = load_declarations(db, borrower_id)
@@ -119,9 +122,16 @@ def get_affordability(borrower_id: str, db: Db):
         remittance_refs=remit_refs,
         policy=current_policy(db),
     )
+    if out["status"] != "ok" and withdrawn:
+        out["missing"] = [WITHDRAWN, *out["missing"]]
+    return out, series, withdrawn
+
+
+@router.get("/{borrower_id}/affordability", response_model=Affordability, response_model_by_alias=True,
+            response_model_exclude_none=True)
+def get_affordability(borrower_id: str, db: Db):
+    out, _, _ = assess(db, borrower_id)
     if out["status"] != "ok":
-        if withdrawn:
-            out["missing"] = [WITHDRAWN, *out["missing"]]
         return Affordability(**out)
     return Affordability(
         status="ok", policy_version=out["policy_version"],
@@ -132,4 +142,54 @@ def get_affordability(borrower_id: str, db: Db):
              "provenance": line["provenance"], "excluded": line["excluded"], "reason": line.get("reason")}
             for line in out["instalment_lines"]
         ],
+    )
+
+
+Taka = Annotated[Decimal, Query(decimal_places=2, max_digits=12)]
+NO_SCHEDULE = "No schedule within lender limits avoids pressure weeks. Consider reviewing loan size or tenor."
+
+
+def _option(o: dict) -> dict:
+    t = o["totals"]
+    return {"kind": o["kind"], "pressure_weeks": o["pressure_weeks"],
+            "totals": {"principal": taka(t["principal"]), "service_charge": taka(t["service_charge"]),
+                       "total_repayment": taka(t["total_repayment"]), "maturity": t["maturity"]},
+            "weeks": [{"week_start": w["week_start"], "instalment": taka(w["instalment"]),
+                       "capacity_p25": taka(w["capacity_p25"]), "pressure": w["pressure"]} for w in o["weeks"]]}
+
+
+@router.get("/{borrower_id}/schedule", response_model=ScheduleResult, response_model_by_alias=True,
+            response_model_exclude_none=True)
+def get_schedule(
+    borrower_id: str, db: Db, today: Today,
+    principal: Annotated[Taka, Query(gt=0)],
+    service_charge: Annotated[Taka, Query(alias="serviceCharge", ge=0)],
+    tenor_weeks: Annotated[int, Query(alias="tenorWeeks", ge=1)],
+):
+    policy = current_settings(db)
+    if not policy.tenor_min_weeks <= tenor_weeks <= policy.tenor_max_weeks:
+        raise ApiError(422, "VALIDATION_ERROR",
+                       f"Tenor must be {policy.tenor_min_weeks}–{policy.tenor_max_weeks} weeks under lender policy.",
+                       {"tenorWeeks": tenor_weeks})
+    out, series, _ = assess(db, borrower_id)
+    if out["status"] != "ok":
+        raise ApiError(422, "INSUFFICIENT_EVIDENCE", INSUFFICIENT, {"missing": out["missing"]})
+
+    start = today + timedelta(days=7 - today.weekday())  # first instalment: the Monday after today
+    first = (start - series[-1][0]).days // 7  # forecast horizon of the first instalment week
+    steps = {s["key"]: s["value"]["value"] for s in out["steps"]}
+    deductions = steps["income"] - steps["remaining"]  # expenses, instalments and buffer, in paisa
+    # ponytail: the same weekly deductions every week; only the P25 income varies week to week
+    points = forecast(series, first + tenor_weeks - 1)[first - 1:]
+    result = fit_schedule(
+        principal=paisa(principal), service_charge=paisa(service_charge), tenor_weeks=tenor_weeks,
+        start_week=start.isoformat(), capacity_p25=[p["p25"] - deductions for p in points],
+        min_instalment=paisa(policy.min_instalment), max_shift=paisa(policy.max_weekly_shift),
+        max_instalment=paisa(policy.max_instalment),
+    )
+    return ScheduleResult(
+        feasible=result["feasible"], rigid=_option(result["rigid"]),
+        fitted=_option(result["fitted"]) if result["fitted"] else None,
+        constraints=result["constraints"], message=None if result["feasible"] else NO_SCHEDULE,
+        policy_version=policy.version,
     )

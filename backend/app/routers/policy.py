@@ -62,10 +62,14 @@ def _settings(p: PolicyVersion) -> PolicySettings:
     )
 
 
-@router.get("", response_model=PolicySettings, response_model_by_alias=True)
-def get_policy(db: Db):
+def current_settings(db: Session) -> PolicySettings:
     p = _latest(db)
     return DEFAULTS if p is None else _settings(p)
+
+
+@router.get("", response_model=PolicySettings, response_model_by_alias=True)
+def get_policy(db: Db):
+    return current_settings(db)
 
 
 # ponytail: no auth on PUT /policy yet, like every officer endpoint today; add officer auth before this leaves the demo.

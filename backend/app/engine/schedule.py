@@ -28,7 +28,8 @@ def _option(kind, x, cap, start, principal, service_charge):
 
 
 def fit_schedule(*, principal: int, service_charge: int, tenor_weeks: int, start_week: str,
-                 capacity_p25: list[int], min_instalment: int, max_shift: int) -> dict:
+                 capacity_p25: list[int], min_instalment: int, max_shift: int,
+                 max_instalment: int | None = None) -> dict:
     n, total = tenor_weeks, principal + service_charge
     cap = capacity_p25[:n]
     base, rem = divmod(total, n)
@@ -39,10 +40,13 @@ def fit_schedule(*, principal: int, service_charge: int, tenor_weeks: int, start
            "constraints": [f"Each weekly instalment moves at most BDT {max_shift / 100:,.2f} from the equal schedule",
                            f"Each instalment is at least BDT {min_instalment / 100:,.2f}",
                            "Maturity unchanged", "Total repayment unchanged"]}
+    if max_instalment is not None:
+        out["constraints"].insert(2, f"Each instalment is at most BDT {max_instalment / 100:,.2f}")
     lb = [max(min_instalment, r - max_shift) for r in rigid]
-    ub = [r + max_shift for r in rigid]
-    # lb > r also catches a minimum above the equal instalment, where no schedule can meet the minimum.
-    if any(lb[i] > rigid[i] for i in range(n)):
+    ub = [r + max_shift if max_instalment is None else min(r + max_shift, max_instalment) for r in rigid]
+    # lb > r also catches a minimum above the equal instalment, where no schedule can meet the minimum;
+    # ub < r is an equal instalment above the lender maximum. ub >= rigid keeps the total placeable.
+    if any(lb[i] > rigid[i] or ub[i] < rigid[i] for i in range(n)):
         return out
 
     x = list(rigid)

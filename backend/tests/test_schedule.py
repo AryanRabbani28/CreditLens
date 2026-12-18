@@ -77,6 +77,22 @@ def test_no_fitted_schedule_when_minimum_above_shift_window():
     assert len(out["constraints"]) == 4
 
 
+def test_fitted_never_above_lender_maximum():
+    cap = [150_000] * 12
+    cap[1] = 75_000  # frees 35,000 that must land somewhere
+    out = run(capacity_p25=cap, max_instalment=114_000)  # 11 weeks x 4,000 of room is enough
+    assert max(amounts(out["fitted"])) == 114_000
+    assert out["fitted"]["pressure_weeks"] == 0
+    assert "Each instalment is at most BDT 1,140.00" in out["constraints"]
+    check_invariants(out, 10_000, 40_000)
+
+
+def test_no_fitted_schedule_when_equal_instalment_above_maximum():
+    out = run(max_instalment=100_000)  # equal instalment is 110,000
+    assert out["fitted"] is None
+    assert out["feasible"] is False
+
+
 def test_remainder_goes_to_last_weeks():
     out = run(principal=1_000_000, service_charge=3, capacity_p25=[200_000] * 12)
     weeks = amounts(out["rigid"])
@@ -93,7 +109,10 @@ def test_random_invariants():
         base = (principal + charge) // n
         min_instalment, max_shift = rng.randint(1, base), rng.randint(0, 60_000)
         cap = [rng.randint(-10_000, 2 * base) for _ in range(n)]
+        max_instalment = rng.choice([None, base + rng.randint(1, 60_000)])
         out = run(principal=principal, service_charge=charge, tenor_weeks=n, capacity_p25=cap,
-                  min_instalment=min_instalment, max_shift=max_shift)
+                  min_instalment=min_instalment, max_shift=max_shift, max_instalment=max_instalment)
         check_invariants(out, min_instalment, max_shift)
+        if max_instalment is not None:
+            assert max(amounts(out["fitted"])) <= max_instalment
         assert out["feasible"] == (out["fitted"]["pressure_weeks"] == 0)
