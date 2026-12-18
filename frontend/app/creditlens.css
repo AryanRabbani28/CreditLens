@@ -532,7 +532,10 @@ button { font: inherit; color: inherit; }
 .cl-pubfig { display: grid; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
 .cl-pubfig__row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: 14px var(--space-4); }
 .cl-pubfig__row + .cl-pubfig__row { border-top: 1px solid var(--separator); }
-.cl-pubfig__v { display: grid; justify-items: end; gap: 4px; font-size: 17px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.cl-pubfig__row { flex-wrap: wrap; } /* the value drops below the label when both don't fit */
+.cl-pubfig__row > :first-child { flex: 1 0 8rem; }
+.cl-pubfig__v { display: grid; justify-items: end; gap: 4px; min-width: 0; flex: 1 1 12rem; text-align: right; font-size: 17px; font-weight: 700; color: var(--ink); }
+.cl-pubfig__v .cl-foot { font-size: 12px; font-weight: 400; }
 .cl-pubfoot { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
 .cl-pubstate { display: grid; justify-items: center; gap: var(--space-2); padding: 120px var(--space-4) 0; text-align: center; }
 .cl-pubstate h2 { margin: 0; font-size: 19px; color: var(--ink); }

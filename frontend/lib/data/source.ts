@@ -1,6 +1,6 @@
 import type {
   Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
-  EvidenceMap, ForecastResponse, Ledger, ModelCard, ReconAction, Reconciliation, Alert, WeekReplay, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
+  EvidenceMap, ForecastResponse, Ledger, ModelCard, PassportExpiry, PassportField, PassportShare, PassportShareCreated, PublicPassport, ReconAction, Reconciliation, Alert, WeekReplay, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
 import { mockSource } from './mock';
@@ -44,6 +44,14 @@ export interface DataSource {
   resetDemo(): Promise<{ borrowers: number }>;
   /** Evaluation results on synthetic borrowers; evaluatedAt null while evaluation is pending. */
   getModelCard(): Promise<ModelCard>;
+  /** Shares newest first; never includes a token. */
+  listShares(id: string): Promise<PassportShare[]>;
+  /** The token is in this response only; the server keeps just its hash. */
+  createShare(id: string, fields: PassportField[], expiresIn: PassportExpiry): Promise<PassportShareCreated>;
+  /** Revoking twice keeps the first time. SHARE_NOT_FOUND 404. */
+  revokeShare(shareId: string): Promise<PassportShare>;
+  /** Records a view. PASSPORT_NOT_FOUND 404, PASSPORT_REVOKED or PASSPORT_EXPIRED 410, CONSENT_WITHDRAWN 403. */
+  viewPassport(token: string): Promise<PublicPassport>;
   /** Image for <img src>. `masked: false` is the raw page and must never be used in privacy mode. undefined = draw the synthetic page. */
   pageImageUrl(page: StatementPage, masked: boolean): string | undefined;
 }

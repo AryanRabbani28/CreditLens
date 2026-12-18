@@ -3,7 +3,7 @@
 import * as React from 'react';
 import qrcode from 'qrcode-generator';
 import { Copy, Printer, Ban, Eye, Clock } from 'lucide-react';
-import { cx, formatDate, Lang, useLang } from './util';
+import { cx, formatDateTime, formatNumber, Lang, useLang } from './util';
 import { Button } from './core';
 
 export interface QRCodeProps { value: string; size?: number; /** Accessible label. */ label?: string }
@@ -53,8 +53,8 @@ export function ShareCard({ url, fields, expiresAt, views, state = 'active', onC
       </div>
       <div className="cl-share__link cl-mono">{short}</div>
       <div className="cl-share__meta">
-        <span><Clock size={13} strokeWidth={2} aria-hidden />{bn ? 'মেয়াদ' : 'Expires'} {formatDate(expiresAt, { lang: l })} · {expiresAt.slice(11, 16)}</span>
-        <span><Eye size={13} strokeWidth={2} aria-hidden />{views} {bn ? 'বার দেখা হয়েছে' : views === 1 ? 'view' : 'views'}</span>
+        <span><Clock size={13} strokeWidth={2} aria-hidden />{bn ? 'মেয়াদ' : 'Expires'} {formatDateTime(expiresAt, l)}</span>
+        <span><Eye size={13} strokeWidth={2} aria-hidden />{formatNumber(views, l)} {bn ? 'বার দেখা হয়েছে' : views === 1 ? 'view' : 'views'}</span>
       </div>
       <ul className="cl-share__fields">{fields.map((f) => <li key={f} className={cx(bn && 'cl-bn')}>{f}</li>)}</ul>
       <div className="cl-share__actions">

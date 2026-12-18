@@ -9,7 +9,7 @@ import type { DataSource } from './source';
 import modelCardFixture from './model-card.json';
 import { ModelCardSchema } from './types';
 import type {
-  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, Alert, PolicySettings,
+  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, Alert, PassportExpiry, PassportField, PassportShare, PolicySettings, PublicPassport,
   ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction, WeekReplay,
 } from './types';
 
@@ -290,6 +290,29 @@ function replayWeek(): WeekReplay {
   };
 }
 
+
+// ---- passport: shares live in this tab's memory. Every mock link carries one fixed token, so a QR made offline
+// still opens on another phone (with fixture figures); a revoke here cannot reach that phone. ----
+const MOCK_TOKEN = 'synthetic-demo-passport';
+const EXPIRY_MS: Record<PassportExpiry, number> = { '24h': 864e5, '7d': 7 * 864e5, '30d': 30 * 864e5 };
+let shares: PassportShare[] = [];
+const shareStatus = (s: PassportShare): PassportShare => ({
+  ...s, status: s.revokedAt ? 'revoked' : Date.parse(s.expiresAt) <= Date.now() ? 'expired' : 'active',
+});
+
+function mockPassport(fields: PassportField[], share?: PassportShare): PublicPassport {
+  const figures: PublicPassport['figures'] = [
+    { id: 'income', value: Math.round(rinaMap.summary.avgWeeklyIncome!.value), unit: 'BDT', of: rina.weeksOfRecords, provenance: 'observed' },
+    { id: 'lean', value: rinaMap.summary.leanWeeks!.value, unit: 'weeks', of: rina.weeksOfRecords, provenance: 'inferred' },
+    { id: 'obligations', value: existingInstalment, unit: 'BDT', of: null, provenance: 'declared' },
+    { id: 'history', value: rina.weeksOfRecords, unit: 'weeks', of: rina.weeksOfRecords, provenance: 'observed' },
+    { id: 'identity', name: rina.name, area: rina.area, provenance: 'declared' },
+  ];
+  const now = new Date().toISOString();
+  return { synthetic: true, sharedAt: share?.createdAt ?? now, expiresAt: share?.expiresAt ?? new Date(Date.now() + EXPIRY_MS['7d']).toISOString(),
+    asOf: rina.dataRange.to, figures: figures.filter((f) => fields.includes(f.id)) };
+}
+
 const zone = (h: number) => (h <= 4 ? 'actionable' : h <= 12 ? 'higher_uncertainty' : 'illustrative');
 
 export const mockSource: DataSource = {
@@ -453,6 +476,33 @@ export const mockSource: DataSource = {
   },
   async getModelCard() {
     return ModelCardSchema.parse(modelCardFixture);
+  },
+  async listShares(id) {
+    requireBorrower(id);
+    return id === RINA ? shares.map(shareStatus) : [];
+  },
+  async createShare(id, fields, expiresIn) {
+    requireBorrower(id);
+    const now = Date.now();
+    const share: PassportShare = { id: `share-${now}`, fields, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + EXPIRY_MS[expiresIn]).toISOString(),
+      revokedAt: null, status: 'active', views: 0, accessLog: [] };
+    shares = [share, ...shares];
+    return { ...share, token: MOCK_TOKEN };
+  },
+  async revokeShare(shareId) {
+    const s = shares.find((x) => x.id === shareId);
+    if (!s) throw new ApiError(404, 'SHARE_NOT_FOUND', 'Passport share not found.', { id: shareId });
+    s.revokedAt ??= new Date().toISOString();
+    return shareStatus(s);
+  },
+  async viewPassport(token) {
+    await wait(300);
+    if (token !== MOCK_TOKEN) throw new ApiError(404, 'PASSPORT_NOT_FOUND', 'This link is not valid.');
+    const s = shares[0] && shareStatus(shares[0]);
+    if (s?.status === 'revoked') throw new ApiError(410, 'PASSPORT_REVOKED', 'The borrower has withdrawn access.');
+    if (s?.status === 'expired') throw new ApiError(410, 'PASSPORT_EXPIRED', 'This link has expired. Ask the borrower for a new one.');
+    if (shares[0]) { shares[0].views += 1; shares[0].accessLog.unshift({ at: new Date().toISOString() }); }
+    return mockPassport(s?.fields ?? ['income', 'lean', 'obligations', 'history'], s);
   },
   pageImageUrl: () => undefined, // the viewer draws the synthetic page
 };

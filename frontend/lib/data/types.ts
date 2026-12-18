@@ -409,3 +409,40 @@ export const ModelCardSchema = z.looseObject({
   })),
 });
 export type ModelCard = z.infer<typeof ModelCardSchema>;
+
+export const PassportFieldSchema = z.enum(['income', 'lean', 'obligations', 'history', 'identity']);
+export type PassportField = z.infer<typeof PassportFieldSchema>;
+export type PassportExpiry = '24h' | '7d' | '30d';
+
+/** A borrower's share link. The token is never listed: only PassportShareCreated carries it, once. */
+export const PassportShareSchema = z.looseObject({
+  id: z.string(),
+  fields: z.array(PassportFieldSchema),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  revokedAt: z.string().nullable(),
+  status: z.enum(['active', 'expired', 'revoked']),
+  views: z.number(),
+  accessLog: z.array(z.object({ at: z.string() })),
+});
+export type PassportShare = z.infer<typeof PassportShareSchema>;
+export const PassportShareCreatedSchema = PassportShareSchema.extend({ token: z.string() });
+export type PassportShareCreated = z.infer<typeof PassportShareCreatedSchema>;
+
+/** What a lender sees: summary figures with provenance, no rows. value null = no statement records. */
+export const PublicPassportSchema = z.looseObject({
+  synthetic: z.boolean(),
+  sharedAt: z.string(),
+  expiresAt: z.string(),
+  asOf: z.string().nullable(),
+  figures: z.array(z.looseObject({
+    id: PassportFieldSchema,
+    provenance: z.enum(['observed', 'declared', 'inferred']),
+    value: z.number().nullish(),
+    unit: z.enum(['BDT', 'weeks']).nullish(),
+    of: z.number().nullish(),
+    name: z.string().nullish(),
+    area: z.string().nullish(),
+  })),
+});
+export type PublicPassport = z.infer<typeof PublicPassportSchema>;

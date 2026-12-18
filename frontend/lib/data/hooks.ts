@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataSource } from './source';
-import type { ConsentScope, ReconAction, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PolicyInput } from './types';
+import type { ConsentScope, ReconAction, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PassportExpiry, PassportField, PolicyInput } from './types';
 
 export const useBorrowers = () => useQuery({ queryKey: ['borrowers'], queryFn: () => dataSource.listBorrowers() });
 export const useBorrower = (id: string) => useQuery({ queryKey: ['borrowers', id], queryFn: () => dataSource.getBorrower(id) });
@@ -106,3 +106,30 @@ export function useDecideMatch(id: string) {
     onSuccess: (data) => qc.setQueryData(['reconciliation', id], data),
   });
 }
+
+/** Polls while the page is open, so a lender's view shows up in the access log during the demo. */
+export const usePassportShares = (id: string) =>
+  useQuery({ queryKey: ['passport-shares', id], queryFn: () => dataSource.listShares(id), refetchInterval: 5000 });
+
+export function useCreateShare(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ fields, expiresIn }: { fields: PassportField[]; expiresIn: PassportExpiry }) => dataSource.createShare(id, fields, expiresIn),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['passport-shares', id] }),
+  });
+}
+
+export function useRevokeShare(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (shareId: string) => dataSource.revokeShare(shareId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['passport-shares', id] }),
+  });
+}
+
+/** Each request records a view: load once per page load, never on focus or retry. */
+export const usePublicPassport = (token: string | null) =>
+  useQuery({
+    queryKey: ['public-passport', token], queryFn: () => dataSource.viewPassport(token!), enabled: !!token,
+    staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });

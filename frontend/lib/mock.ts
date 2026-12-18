@@ -1,6 +1,7 @@
 // Pre-computed mock data for the static mockup. Nothing here is calculated: components only display it.
 import type { EvidenceSource } from '@/components/creditlens/evidence';
 import { statementPage } from '@/components/creditlens/fixtures';
+import type { PassportField } from '@/lib/data/types';
 
 export const REASONS = [
   { code: 'EVIDENCE_INCOMPLETE', en: 'Evidence incomplete', bn: 'প্রমাণ অসম্পূর্ণ' },
@@ -28,10 +29,11 @@ export const rowSrc = (i: number, n: number): EvidenceSource => {
   return { id: 'r' + i, n, kind: 'statement_row', title: r.pii ? `${r.desc} ${r.pii}` : r.desc, meta: `Statement p.1 · row ${i + 1} · ${r.date}`, amount: r.credit ?? -(r.debit ?? 0) };
 };
 
-export const PASSPORT_FIELDS = [
+/** Passport fields in display order; ids match the API. Raw files, phone and account numbers are never fields. */
+export const PASSPORT_FIELDS: { id: PassportField; bn: string; en: string; on: boolean }[] = [
   { id: 'income', bn: 'আয়ের সারাংশ', en: 'Income summary', on: true },
   { id: 'lean', bn: 'কম আয়ের সপ্তাহ', en: 'Lean weeks', on: true },
-  { id: 'oblig', bn: 'চলমান ঋণ', en: 'Existing obligations', on: true },
+  { id: 'obligations', bn: 'চলমান কিস্তি', en: 'Existing instalments', on: true },
   { id: 'history', bn: 'কিস্তি পরিশোধের ইতিহাস', en: 'Repayment history', on: true },
   { id: 'identity', bn: 'পরিচয়ের মূল তথ্য', en: 'Identity basics (name, area)', on: false },
 ];

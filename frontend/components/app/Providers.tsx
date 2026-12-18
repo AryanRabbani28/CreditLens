@@ -7,7 +7,6 @@ import type { LoanTerms } from '@/lib/data/types';
 
 interface DemoState {
   newWeekUploaded: boolean; setNewWeekUploaded: (v: boolean) => void;
-  passportRevoked: boolean; setPassportRevoked: (v: boolean) => void;
   /** The loan under assessment, shared by the Schedule and Decision screens. */
   loan: LoanTerms; setLoan: (l: LoanTerms) => void;
 }
@@ -26,7 +25,6 @@ export const useSetLang = () => React.useContext(SetLangCtx);
 export function Providers({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = React.useState<Lang>('en');
   const [newWeekUploaded, setNewWeekUploaded] = React.useState(false);
-  const [passportRevoked, setPassportRevoked] = React.useState(false);
   const [loan, setLoan] = React.useState<LoanTerms>(DEMO_LOAN);
   const [queryClient] = React.useState(() => new QueryClient({
     defaultOptions: {
@@ -41,7 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <PrivacyProvider defaultEnabled>
       <LangProvider lang={lang}>
         <SetLangCtx.Provider value={setLang}>
-          <DemoCtx.Provider value={{ newWeekUploaded, setNewWeekUploaded, passportRevoked, setPassportRevoked, loan, setLoan }}>
+          <DemoCtx.Provider value={{ newWeekUploaded, setNewWeekUploaded, loan, setLoan }}>
             {children}
           </DemoCtx.Provider>
         </SetLangCtx.Provider>

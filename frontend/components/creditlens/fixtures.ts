@@ -143,16 +143,3 @@ export const alert = {
   cached: true,
 };
 
-export const passport = {
-  token: 'k7Qm2xLp',
-  url: 'https://creditlens.app/p/k7Qm2xLp',
-  createdAt: '2026-12-04T15:00:00', expiresAt: '2026-12-11T15:00:00',
-  fields: ['Income summary', 'Lean weeks', 'Obligations', 'Repayment history'],
-  fieldsBn: ['আয়ের সারাংশ', 'কম আয়ের সপ্তাহ', 'চলমান ঋণ', 'কিস্তি পরিশোধের ইতিহাস'],
-  views: 3,
-  accessLog: [
-    { at: '2026-12-04T15:12:00', viewer: 'Lender (phone)' },
-    { at: '2026-12-04T15:40:00', viewer: 'Unknown viewer' },
-    { at: '2026-12-04T16:02:00', viewer: 'Lender (laptop)' },
-  ],
-};

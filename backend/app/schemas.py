@@ -449,3 +449,39 @@ class ModelCardOut(CamelModel):
     accuracy: list[AccuracyOut]
     calibration: list[CalibrationOut]
     pressure: list[PressureOut]
+
+
+PassportField = Literal["income", "lean", "obligations", "history", "identity"]
+
+
+class PassportShareOut(CamelModel):
+    id: str
+    fields: list[PassportField]
+    created_at: datetime.datetime
+    expires_at: datetime.datetime
+    revoked_at: datetime.datetime | None
+    status: Literal["active", "expired", "revoked"]
+    views: int
+    access_log: list[dict[str, datetime.datetime]]  # [{at}], newest first; nothing about the viewer
+
+
+class PassportShareCreated(PassportShareOut):
+    token: str  # returned once, at creation; only its hash is stored
+
+
+class PassportFigure(CamelModel):
+    id: PassportField
+    provenance: Literal["observed", "declared", "inferred"]
+    value: float | None = None  # taka a week for BDT, a count for weeks; None without statement records
+    unit: Literal["BDT", "weeks"] | None = None
+    of: int | None = None  # weeks of records the figure covers
+    name: str | None = None  # identity only
+    area: str | None = None
+
+
+class PublicPassportOut(CamelModel):
+    synthetic: bool
+    shared_at: datetime.datetime
+    expires_at: datetime.datetime
+    as_of: datetime.date | None  # newest statement row
+    figures: list[PassportFigure]

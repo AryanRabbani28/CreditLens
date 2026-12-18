@@ -280,3 +280,26 @@ class PlannedInstalment(Base):
     decision_id: Mapped[str] = mapped_column(ForeignKey("decisions.id"), primary_key=True)
     week_start: Mapped[date] = mapped_column(primary_key=True)  # Monday
     instalment_paisa: Mapped[int]
+
+
+class PassportShare(Base):
+    # A borrower's link to a summary of their own records. Only the SHA-256 of the token is stored, so a copy of the
+    # database cannot open any Passport. Revoking sets revoked_at; rows are never deleted outside a demo reset.
+    __tablename__ = "passport_shares"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    fields: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PassportView(Base):
+    # One successful view of a share. Nothing about the viewer is stored.
+    __tablename__ = "passport_views"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    share_id: Mapped[str] = mapped_column(ForeignKey("passport_shares.id"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -130,7 +130,8 @@ Demo Day context: projector (test at 1920×1080 and 1366×768), judges' phones o
 /officer/settings/policy            Lender policy (caps, buffer, flexibility limits)
 /model-card                         Model card (public, read-only)
 /borrower/passport                  Borrower: choose fields, share, access log, revoke
-/p/[token]                          Public Passport view (opened from QR or link)
+/p/#<token>                         Public Passport view (opened from QR or link). The token is in the fragment:
+                                    the site is a static export, and browsers never send a fragment to any server
 /demo                               Demo controls (hidden; see §11.2)
 ```
 
@@ -225,17 +226,18 @@ Four sections, completable in any order, with a progress checklist at the top.
 
 ### 5.13 Borrower Passport controls `/borrower/passport`
 - Bangla-first. Field picker with grouped checkboxes (income summary, lean weeks, obligations, repayment history, identity basics). Raw files and PII are never selectable.
-- Expiry picker (24 hours, 7 days, 30 days). **Create link** → shows link and large QR code, with copy and download/print.
+- Expiry picker (24 hours, 7 days, 30 days). **Create link** → shows link and large QR code, with copy and print. The link and QR are shown only once, right after creation: the server keeps only a hash of the token, so earlier links are listed without their QR.
 - Active shares list: fields shared, created, expires, views, **Revoke** button.
-- Access log per share: time, approximate viewer type if known, "viewed".
+- Access log per share: time and "viewed". Nothing about the viewer is stored. The page polls every 5 s so a lender's view appears live.
 - Printable Passport (Bangla + English), print stylesheet.
 - Note shown before sharing: "Revoking stops future access. Copies already downloaded cannot be recalled."
 - **AC:** revoke takes effect on next load of the public page; printable view fits A4.
 
-### 5.14 Public Passport `/p/[token]`
+### 5.14 Public Passport `/p/#<token>`
 - Lightweight page (target under 150 KB JS, fast on 3G). Header: "Shared by the borrower · expires 11 Dec 2026, 3:00 PM".
 - Only selected fields; each figure shows provenance tag (no drill-down into raw rows).
-- States: **valid**, **expired**, **revoked** ("The borrower has withdrawn access"), **invalid**.
+- States: **valid**, **expired**, **revoked** ("The borrower has withdrawn access"; also shown when statement consent is withdrawn), **invalid** (unknown or missing token).
+- Each successful load records one view, so the page loads the Passport once and never refetches on focus.
 - `<meta name="robots" content="noindex, nofollow">`; no analytics scripts.
 - **AC:** opens from a QR scan on Android and iOS; revoked state appears within one refresh after revoke.
 
@@ -599,9 +601,18 @@ interface Decision { id: string; borrowerId: string; at: string; officer: string
   isOverride: boolean;                               // outcome !== 'approve'
   policyVersion: string }
 
-interface PassportShare { id: string; token: string; fields: string[];
-  createdAt: string; expiresAt: string; revokedAt?: string;
-  accessLog: { at: string; viewer?: string }[] }
+type PassportField = 'income' | 'lean' | 'obligations' | 'history' | 'identity';
+// Never carries the token; only the create response does, once. The server stores sha256(token).
+interface PassportShare { id: string; fields: PassportField[]; createdAt: string; expiresAt: string;
+  revokedAt: string | null; status: 'active' | 'expired' | 'revoked'; views: number;
+  accessLog: { at: string }[] }                       // newest first; nothing about the viewer
+interface PassportShareCreated extends PassportShare { token: string }  // 128-bit, URL-safe
+// What a lender sees: summary figures with provenance, no rows, no phone or account numbers.
+interface PublicPassport { synthetic: boolean; sharedAt: string; expiresAt: string; asOf: string | null;
+  figures: { id: PassportField; provenance: 'observed' | 'declared' | 'inferred';
+    value?: number | null;        // BDT a week (income, obligations) or a week count (lean, history); null = no records
+    unit?: 'BDT' | 'weeks' | null; of?: number | null;   // of = weeks of records
+    name?: string; area?: string }[] }                   // identity only, when the borrower chose it
 
 // Synthetic evaluation only (backend/eval/results.json). evaluatedAt null = pending: show no numbers.
 interface ModelCard { synthetic: boolean; evaluatedAt: string | null; commit: string | null;
@@ -646,8 +657,10 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/decisions/overrides` | Override log: every `Decision`, newest first; `isOverride` marks those that differ from the recommendation |
 | GET | `/borrowers/{id}/alerts` | Alerts tab. 200 `Alert[]`: `pressure_week` when an instalment agreed in the latest Approve/Modify decision is above that week's P25 repayment capacity in the next 4 weeks (the agreed weekly schedule is stored with the decision); `stale_records` when the newest statement row is over 14 days old. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_WITHDRAWN` 403 (statement consent) |
 | GET/PUT | `/policy` | Policy settings. GET returns the latest `PolicySettings` (defaults if none stored); PUT appends a new version (body: `PolicySettings` without `version`, `createdAt`; min ≤ max, else `VALIDATION_ERROR` 422) and applies to new assessments only |
-| POST | `/passport/shares` · DELETE `/passport/shares/{id}` | Passport controls |
-| GET | `/p/{token}` | Public Passport |
+| POST | `/borrowers/{id}/passport/shares` | Body `{ fields: PassportField[] (1+, no repeats), expiresIn: '24h' \| '7d' \| '30d' }`; 201 `PassportShareCreated`. Errors: `BORROWER_NOT_FOUND` 404, `VALIDATION_ERROR` 422 |
+| GET | `/borrowers/{id}/passport/shares` | 200 `PassportShare[]`, newest first, no tokens |
+| DELETE | `/passport/shares/{shareId}` | Revoke; 200 `PassportShare`. Revoking twice keeps the first time. `SHARE_NOT_FOUND` 404 |
+| POST | `/p/view` | Public Passport. Body `{ token }` (max 64 chars): POST keeps the token out of URLs and access logs, and a view is recorded. 200 `PublicPassport`. Errors: `PASSPORT_NOT_FOUND` 404, `PASSPORT_REVOKED` 410, `PASSPORT_EXPIRED` 410, `CONSENT_WITHDRAWN` 403 (statement consent) |
 | GET | `/model-card` | Model card. 200 `ModelCard` from `backend/eval/results.json`; without that file, a pending card (`evaluatedAt: null`, empty `accuracy`/`calibration`/`pressure`). No borrower data, public |
 | POST | `/demo/replay-week` → `WeekReplay` · POST `/demo/reset` → `{ borrowers }` | Demo controls. 404 unless the API has `DEMO_CONTROLS=1`. Replay adds Rina's prepared synthetic week (the 17th, held back by the seed) through the parser; `WEEK_ALREADY_ADDED` 409 the second time, `DEMO_NOT_SEEDED` 409 without her statement. Reset deletes every row and loads the seed again. |
 

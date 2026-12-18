@@ -46,6 +46,14 @@ export function formatDate(iso: string, opts: { lang?: Lang; short?: boolean } =
   if (lang === 'bn') return (short ? df.bnShort : df.bn).format(dt);
   return short ? `${d} ${MONTHS[m - 1]}` : `${d} ${MONTHS[m - 1]} ${y}`;
 }
+const dtf = {
+  en: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka' }),
+  bn: new Intl.DateTimeFormat('bn-BD', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka' }),
+};
+/** "18 Dec 2026, 3:00 pm" in Bangladesh time, for full ISO timestamps (with offset) from the API. */
+export function formatDateTime(iso: string, lang: Lang = 'en'): string {
+  return dtf[lang].format(new Date(iso));
+}
 const wd = { en: new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }), bn: new Intl.DateTimeFormat('bn-BD', { weekday: 'long', day: 'numeric', month: 'long' }) };
 /** "Friday, 4 December" (ISO yyyy-mm-dd read as a local date). */
 export function formatWeekdayDate(iso: string, lang: Lang = 'en'): string {

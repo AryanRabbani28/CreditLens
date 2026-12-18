@@ -1,5 +1,5 @@
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -19,6 +19,11 @@ DHAKA = timezone(timedelta(hours=6))
 
 def dhaka_today() -> date:
     return datetime.now(DHAKA).date()
+
+
+def utc_now() -> datetime:
+    """The current moment; a dependency so tests can move past an expiry."""
+    return datetime.now(UTC)
 
 
 def get_db():
