@@ -54,13 +54,13 @@ export default function DemoControls() {
         </div>
 
         <Card title={t('Replay new week', 'নতুন সপ্তাহ চালান')}
-          subtitle={t("Adds Rina's prepared synthetic week, the same as Add new week on her Alerts tab.", 'রিনার প্রস্তুত সিন্থেটিক সপ্তাহ যোগ করে, তার সতর্কতা ট্যাবের "নতুন সপ্তাহ যোগ করুন"-এর মতোই।')}
+          subtitle={t("Adds the demo borrower's prepared synthetic week, the same as Add new week on her Alerts tab.", 'ডেমো ঋণগ্রহীতার প্রস্তুত সিন্থেটিক সপ্তাহ যোগ করে, তার সতর্কতা ট্যাবের "নতুন সপ্তাহ যোগ করুন"-এর মতোই।')}
           actions={<Button icon={Upload} onClick={() => replay.mutate(undefined, { onSuccess: () => setNewWeekUploaded(true) })} disabled={replay.isPending}>{t('Replay', 'চালান')}</Button>}>
           {failure(replay.error)}
           {replay.data && (
             <p className="app-note">
               {t(`Added ${replay.data.document.rowCount} rows, ${replay.data.changes.length} changes.`, `${replay.data.document.rowCount}টি সারি, ${replay.data.changes.length}টি পরিবর্তন যোগ হয়েছে।`)}{' '}
-              <Link href="/officer/borrowers/rina/alerts">{t("Open Rina's alerts", 'রিনার সতর্কতা খুলুন')}</Link>
+              <Link href="/officer/borrowers/rina/alerts">{t("Open her alerts", 'তার সতর্কতা খুলুন')}</Link>
             </p>
           )}
         </Card>

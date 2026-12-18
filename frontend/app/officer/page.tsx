@@ -59,14 +59,14 @@ export default function Portfolio() {
         <>
           {lang === 'bn' ? (
             <h1 className="app-greeting" lang="bn">
-              শুভ সন্ধ্যা, তানিয়া। <span className="is-muted">আপনার</span>{' '}
+              শুভ সন্ধ্যা, <Masked value="তানিয়া" />। <span className="is-muted">আপনার</span>{' '}
               {borrowersFig} জন ঋণগ্রহীতা<span className="is-muted">,</span>{' '}
               {alertsFig}টি খোলা সতর্কতা <span className="is-muted">এবং আগামী মাসে</span>{' '}
               {leanFig}টি কম আয়ের সপ্তাহ <span className="is-muted">আছে।</span>
             </h1>
           ) : (
             <h1 className="app-greeting">
-              Good evening, Tania. <span className="is-muted">You have</span>{' '}
+              Good evening, <Masked value="Tania" />. <span className="is-muted">You have</span>{' '}
               {borrowersFig} borrowers<span className="is-muted">,</span>{' '}
               {alertsFig} open alerts <span className="is-muted">and</span>{' '}
               {leanFig} lean weeks{' '}

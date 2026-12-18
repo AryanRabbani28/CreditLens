@@ -82,7 +82,7 @@ export default function Overrides() {
                       <td><span className="cl-strong">{OUTCOME[d.outcome]}</span>{d.final && <div className="cl-muted">{terms(d.final)}</div>}</td>
                       <td>{reasonLabel(d.reasonCode) ?? <span className="cl-muted">—</span>}</td>
                       <td>{d.reasonText ? <Masked kind="text" value={d.reasonText} names={name ? [name] : []} /> : <span className="cl-muted">—</span>}</td>
-                      <td className="cl-nowrap">{d.officer}</td>
+                      <td className="cl-nowrap"><Masked value={d.officer} /></td>
                     </tr>
                   );
                 })}

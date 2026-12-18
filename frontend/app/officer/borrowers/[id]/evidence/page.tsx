@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { FileUp } from 'lucide-react';
-import { formatBDT, formatDate, Masked, T, useLang, type Lang } from '@/components/creditlens/util';
+import { formatBDT, formatDate, mask, Masked, T, useLang, usePrivacy, type Lang } from '@/components/creditlens/util';
 import { Button, ProvenanceTag, SegmentedControl, StatusChip, TextField } from '@/components/creditlens/core';
 import { CATEGORY_LABEL, categoryLabel, CoverageBar, GroupedList, StatTile, SummaryTiles, TracedFigure, TransactionTable } from '@/components/creditlens/data';
 import { CashFlowChart, type CashFlowPoint } from '@/components/creditlens/charts';
@@ -82,6 +82,7 @@ function LedgerCard({ borrowerId, activeKey, onOpen }: { borrowerId: string; act
 
 function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transaction[] }) {
   const lang = useLang();
+  const { enabled: privacy } = usePrivacy();
   const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
   const decl = useDeclarations(id);
   const [period, setPeriod] = React.useState<'weekly' | 'monthly'>('weekly');
@@ -116,7 +117,7 @@ function Loaded({ id, map, txs }: { id: string; map: EvidenceMap; txs: Transacti
     (tx?.corrections ?? []).forEach((c, i) => sources.push({
       id: `${open.key}-c${i}`, kind: 'correction',
       title: `${categoryLabel(c.from, lang)} → ${categoryLabel(c.to, lang)}${c.note ? ` · ${c.note}` : ''}`,
-      meta: `${c.by} · ${formatDate(c.at, { lang })}`,
+      meta: `${privacy ? mask(c.by, 'name') : c.by} · ${formatDate(c.at, { lang })}`,
     }));
   }
   const hasRows = !!open?.tv.refs.some((r) => r.kind === 'statement_row');

@@ -83,6 +83,8 @@ export function StatementPageViewer({ page, highlights = [], boxes, height = 420
 /** Draws the synthetic statement in PDF points so the row boxes line up exactly. Always labelled synthetic. */
 export function SyntheticStatement({ page }: { page: Required<StatementPageData> }) {
   const money = (v?: number) => (v == null ? '' : v.toLocaleString('en-IN'));
+  const { enabled } = usePrivacy(); // SVG <text> can't hold <Masked>, so mask the strings
+  const pii = (v: string, kind: 'name' | 'phone') => (enabled ? mask(v, kind) : v);
   return (
     <svg viewBox={`0 0 ${page.widthPt} ${page.heightPt}`} className="cl-statement" role="img" aria-label="Synthetic mobile wallet statement page">
       <rect width={page.widthPt} height={page.heightPt} fill="#ffffff" />
@@ -91,7 +93,7 @@ export function SyntheticStatement({ page }: { page: Required<StatementPageData>
       <text x="48" y="63" className="st-title">Mobile wallet statement</text>
       <rect x="430" y="48" width="117" height="20" rx="10" fill="none" stroke="#132b3a" strokeWidth="1" />
       <text x="488.5" y="62" textAnchor="middle" className="st-tag">SYNTHETIC · DEMO</text>
-      {[['Account holder', page.holder, 116], ['Wallet number', page.wallet, 136], ['Statement period', page.period, 156], ['Opening balance', `BDT ${money(page.opening)}`, 176]].map(([k, v, y]) => (
+      {[['Account holder', pii(page.holder, 'name'), 116], ['Wallet number', pii(page.wallet, 'phone'), 136], ['Statement period', page.period, 156], ['Opening balance', `BDT ${money(page.opening)}`, 176]].map(([k, v, y]) => (
         <g key={k as string}><text x="40" y={y as number} className="st-k">{k}</text><text x="122" y={y as number} className="st-v">{v}</text></g>
       ))}
       <rect x="36" y="188" width="523" height="22" fill="#eef1f2" />
@@ -106,7 +108,7 @@ export function SyntheticStatement({ page }: { page: Required<StatementPageData>
             <text x="40" y={y} className="st-c">{r.date}</text>
             <text x="96" y={y} className="st-c st-mono">{r.trx}</text>
             <text x="168" y={y} className="st-c">{r.desc}</text>
-            {r.pii && <text x="266" y={y} className="st-c">{r.pii}</text>}
+            {r.pii && <text x="266" y={y} className="st-c">{pii(r.pii, 'phone')}</text>}
             <text x="430" y={y} textAnchor="end" className="st-c">{money(r.debit)}</text>
             <text x="495" y={y} textAnchor="end" className="st-c">{money(r.credit)}</text>
             <text x="555" y={y} textAnchor="end" className="st-c">{money(r.balance)}</text>

@@ -4,7 +4,7 @@ import { TourBar } from '@/components/creditlens/chrome';
 
 const TOUR = [
   { path: '/', title: 'Welcome', caption: 'Start here: what CreditLens does, who pays and who benefits. Press Next to begin.' },
-  { path: '/officer', title: 'Portfolio', caption: 'Each borrower has a status, never a score. Rina is on Watch: open her profile.' },
+  { path: '/officer', title: 'Portfolio', caption: 'Each borrower has a status, never a score. One borrower is on Watch: open her profile.' },
   { path: '/officer/borrowers/rina/intake', title: 'Consent & intake', caption: 'Consent first, then bKash statements, ledger photos and declarations. Nothing is uploaded in this mockup.' },
   { path: '/officer/borrowers/rina/evidence', title: 'Evidence Map', caption: 'Click any figure to see the statement row or ledger photo behind it.' },
   { path: '/officer/borrowers/rina/reconcile', title: 'Reconciliation', caption: 'Some payments appear in both the ledger and bKash. The officer confirms each one, so it is counted once.' },
