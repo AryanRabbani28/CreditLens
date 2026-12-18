@@ -180,6 +180,33 @@ class ScheduleResult(CamelModel):
     policy_version: str
 
 
+class LoanTermsOut(CamelModel):
+    principal: float  # taka
+    service_charge: float
+    tenor_weeks: int
+
+
+class DecisionTerms(CamelModel):
+    amount: float  # taka
+    instalment: float  # taka, weekly
+    schedule: Literal["rigid", "fitted"]
+
+
+class DecisionOut(CamelModel):
+    id: str
+    borrower_id: str
+    at: datetime.datetime
+    officer: str
+    loan: LoanTermsOut
+    recommendation: DecisionTerms | None  # computed server-side; absent when evidence was insufficient
+    outcome: Literal["approve", "modify", "decline"]
+    final: DecisionTerms | None = None  # modify only
+    reason_code: str | None = None
+    reason_text: str | None = None
+    is_override: bool
+    policy_version: str
+
+
 class CorrectionOut(CamelModel):
     from_: str = Field(alias="from")
     to: str

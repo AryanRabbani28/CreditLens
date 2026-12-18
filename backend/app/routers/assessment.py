@@ -20,7 +20,14 @@ from app.errors import ApiError
 from app.models import Borrower, Consent, Document, Transaction, TransactionCorrection
 from app.models import Declaration as DeclarationRow
 from app.routers.policy import current_policy, current_settings
-from app.schemas import Affordability, ForecastResponse, ScheduleResult, paisa, taka
+from app.schemas import (
+    Affordability,
+    ForecastResponse,
+    PolicySettings,
+    ScheduleResult,
+    paisa,
+    taka,
+)
 
 Db = Annotated[Session, Depends(get_db)]
 Today = Annotated[date, Depends(dhaka_today)]
@@ -158,14 +165,9 @@ def _option(o: dict) -> dict:
                        "capacity_p25": taka(w["capacity_p25"]), "pressure": w["pressure"]} for w in o["weeks"]]}
 
 
-@router.get("/{borrower_id}/schedule", response_model=ScheduleResult, response_model_by_alias=True,
-            response_model_exclude_none=True)
-def get_schedule(
-    borrower_id: str, db: Db, today: Today,
-    principal: Annotated[Taka, Query(gt=0)],
-    service_charge: Annotated[Taka, Query(alias="serviceCharge", ge=0)],
-    tenor_weeks: Annotated[int, Query(alias="tenorWeeks", ge=1)],
-):
+def plan_schedule(db: Session, borrower_id: str, today: date, principal: Decimal, service_charge: Decimal,
+                  tenor_weeks: int) -> tuple[dict, dict | None, PolicySettings]:
+    """(affordability output, fit_schedule result or None when evidence is insufficient, policy). Paisa inside."""
     policy = current_settings(db)
     if not policy.tenor_min_weeks <= tenor_weeks <= policy.tenor_max_weeks:
         raise ApiError(422, "VALIDATION_ERROR",
@@ -173,7 +175,7 @@ def get_schedule(
                        {"tenorWeeks": tenor_weeks})
     out, series, _ = assess(db, borrower_id)
     if out["status"] != "ok":
-        raise ApiError(422, "INSUFFICIENT_EVIDENCE", INSUFFICIENT, {"missing": out["missing"]})
+        return out, None, policy
 
     start = today + timedelta(days=7 - today.weekday())  # first instalment: the Monday after today
     first = (start - series[-1][0]).days // 7  # forecast horizon of the first instalment week
@@ -187,6 +189,20 @@ def get_schedule(
         min_instalment=paisa(policy.min_instalment), max_shift=paisa(policy.max_weekly_shift),
         max_instalment=paisa(policy.max_instalment),
     )
+    return out, result, policy
+
+
+@router.get("/{borrower_id}/schedule", response_model=ScheduleResult, response_model_by_alias=True,
+            response_model_exclude_none=True)
+def get_schedule(
+    borrower_id: str, db: Db, today: Today,
+    principal: Annotated[Taka, Query(gt=0)],
+    service_charge: Annotated[Taka, Query(alias="serviceCharge", ge=0)],
+    tenor_weeks: Annotated[int, Query(alias="tenorWeeks", ge=1)],
+):
+    out, result, policy = plan_schedule(db, borrower_id, today, principal, service_charge, tenor_weeks)
+    if result is None:
+        raise ApiError(422, "INSUFFICIENT_EVIDENCE", INSUFFICIENT, {"missing": out["missing"]})
     return ScheduleResult(
         feasible=result["feasible"], rigid=_option(result["rigid"]),
         fitted=_option(result["fitted"]) if result["fitted"] else None,

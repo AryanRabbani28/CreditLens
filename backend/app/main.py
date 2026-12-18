@@ -14,6 +14,7 @@ from app.routers import (
     assessment,
     borrowers,
     consents,
+    decisions,
     declarations,
     documents,
     evidence,
@@ -28,6 +29,7 @@ app.include_router(declarations.router)
 app.include_router(policy.router)
 app.include_router(assessment.router)
 app.include_router(evidence.router)
+app.include_router(decisions.router)
 logger = logging.getLogger("creditlens")
 
 

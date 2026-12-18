@@ -550,9 +550,15 @@ interface Alert { id: string; type: 'falling_inflows' | 'new_recurring_debt' | '
   explanation?: { bn: string; en: string; facts: string[]; cached: boolean } }
 
 interface Decision { id: string; borrowerId: string; at: string; officer: string;
-  recommendation: { amount: number; instalment: number; schedule: 'rigid' | 'fitted' };
-  outcome: 'approve' | 'modify' | 'decline'; final?: { amount: number; instalment: number; schedule: string };
-  reasonCode?: string; reasonText?: string; isOverride: boolean }
+  loan: { principal: number; serviceCharge: number; tenorWeeks: number };   // the loan the officer assessed
+  recommendation?: { amount: number; instalment: number; schedule: 'rigid' | 'fitted' };  // computed server-side
+                                                     // (amount = principal, instalment = recommended maximum);
+                                                     // absent when evidence was insufficient
+  outcome: 'approve' | 'modify' | 'decline';
+  final?: { amount: number; instalment: number; schedule: 'rigid' | 'fitted' };  // modify only
+  reasonCode?: string; reasonText?: string;          // required for modify and decline
+  isOverride: boolean;                               // outcome !== 'approve'
+  policyVersion: string }
 
 interface PassportShare { id: string; token: string; fields: string[];
   createdAt: string; expiresAt: string; revokedAt?: string;
@@ -591,8 +597,8 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/borrowers/{id}/forecast` | Fan chart; 200 `ForecastResponse`. Under 8 complete weeks of records: `INSUFFICIENT_EVIDENCE` 422 with `details.missing` |
 | GET | `/borrowers/{id}/affordability` | Waterfall / insufficient evidence (200 with `status: 'insufficient_evidence'`, not an error) |
 | GET | `/borrowers/{id}/schedule?principal=&serviceCharge=&tenorWeeks=` | Rigid vs fitted; 200 `ScheduleResult`. Amounts in BDT; first instalment is the Monday after today. Lender policy supplies min/max instalment and max weekly shift. Errors: `BORROWER_NOT_FOUND` 404, `INSUFFICIENT_EVIDENCE` 422 with `details.missing` (same rules as affordability), `VALIDATION_ERROR` 422 (missing terms, principal ≤ 0, tenor outside the policy range) |
-| POST | `/borrowers/{id}/decisions` | Decision form |
-| GET | `/decisions/overrides` | Override log |
+| POST | `/borrowers/{id}/decisions` | Decision form. Body `{ loan: {principal, serviceCharge, tenorWeeks}, outcome, final?, reasonCode?, reasonText?, officer }`; 201 `Decision`. The server computes `recommendation` (a client-sent one is refused). Modify and Decline need `reasonCode` (§6.5 codes) and `reasonText` of 10–500 characters; `final` with Modify only. Approve without enough evidence → `INSUFFICIENT_EVIDENCE` 422 (Modify and Decline still allowed). Append-only: no update or delete. Errors: `BORROWER_NOT_FOUND` 404, `VALIDATION_ERROR` 422 (including tenor outside policy) |
+| GET | `/decisions/overrides` | Override log: every `Decision`, newest first; `isOverride` marks those that differ from the recommendation |
 | GET | `/borrowers/{id}/alerts` | Alerts tab |
 | GET/PUT | `/policy` | Policy settings. GET returns the latest `PolicySettings` (defaults if none stored); PUT appends a new version (body: `PolicySettings` without `version`, `createdAt`; min ≤ max, else `VALIDATION_ERROR` 422) and applies to new assessments only |
 | POST | `/passport/shares` · DELETE `/passport/shares/{id}` | Passport controls |

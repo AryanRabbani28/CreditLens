@@ -188,3 +188,31 @@ class PolicyVersion(Base):
     max_weekly_shift_paisa: Mapped[int]
     tenor_min_weeks: Mapped[int]
     tenor_max_weeks: Mapped[int]
+
+
+class Decision(Base):
+    # Append-only: no update or delete endpoint. The recommendation is computed server-side when it is recorded.
+    __tablename__ = "decisions"
+    __table_args__ = (
+        CheckConstraint("outcome IN ('approve', 'modify', 'decline')", name="ck_decisions_outcome"),
+        CheckConstraint("rec_schedule IS NULL OR rec_schedule IN ('rigid', 'fitted')", name="ck_decisions_rec_schedule"),
+        CheckConstraint("final_schedule IS NULL OR final_schedule IN ('rigid', 'fitted')",
+                        name="ck_decisions_final_schedule"),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    officer: Mapped[str]
+    outcome: Mapped[str]
+    principal_paisa: Mapped[int]  # the loan the officer assessed
+    service_charge_paisa: Mapped[int]
+    tenor_weeks: Mapped[int]
+    rec_instalment_paisa: Mapped[int | None]  # null when evidence was insufficient
+    rec_schedule: Mapped[str | None]
+    final_amount_paisa: Mapped[int | None]  # modify only
+    final_instalment_paisa: Mapped[int | None]
+    final_schedule: Mapped[str | None]
+    reason_code: Mapped[str | None]
+    reason_text: Mapped[str | None]
+    policy_version: Mapped[str]
