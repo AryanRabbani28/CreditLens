@@ -41,7 +41,7 @@ export default function DemoControls() {
 
   return (
     <>
-      <Toolbar synthetic="mockup" lang={lang} onLangChange={setLang} title={<ModeSwitch />} />
+      <Toolbar lang={lang} onLangChange={setLang} title={<ModeSwitch />} />
       <main className="app-page">
         <div className="cl-pagehead">
           <div>

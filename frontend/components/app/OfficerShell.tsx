@@ -126,7 +126,7 @@ export function OfficerShell({ children }: { children: React.ReactNode }) {
   ];
   return (
     <div className="cl-shell is-app">
-      <Toolbar synthetic="mockup" lang={lang} onLangChange={setLang} title={<ModeSwitch />} />
+      <Toolbar lang={lang} onLangChange={setLang} title={<ModeSwitch />} />
       <div className="cl-shell__body">
         {id ? (
           <Rail items={borrowerItems} value={m?.[2] ?? 'overview'}

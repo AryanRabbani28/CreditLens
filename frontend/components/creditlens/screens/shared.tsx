@@ -62,7 +62,7 @@ export interface ShellProps {
 export function Shell({ nav, active, height = 900, tour, drawer, children, lang, onLang }: ShellProps) {
   return (
     <div className="cl-shell" style={{ height }}>
-      <Toolbar inline lang={lang} onLangChange={onLang} synthetic={tour ? 'mockup' : true} />
+      <Toolbar inline lang={lang} onLangChange={onLang} />
       <div className="cl-shell__body">
         {nav === 'officer' ? <Sidebar sections={officerNav} value={active} /> : <Sidebar header={<BorrowerHeader />} sections={borrowerNav} value={active} />}
         <main className={cx('cl-main', drawer && 'has-drawer')}>{children}</main>

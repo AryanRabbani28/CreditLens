@@ -163,11 +163,11 @@ export function ProvenanceTag({ kind, source, corrected, lang, compact }: Proven
 
 // ---------------- SyntheticBadge ----------------
 export interface SyntheticBadgeProps {
-  /** synthetic = "Synthetic demo data" (global chrome); mockup = Round 1 label; illustrative = model card before evaluation. */
-  variant?: 'synthetic' | 'mockup' | 'illustrative';
+  /** synthetic = "Synthetic demo data" (global chrome); illustrative = model card before evaluation. */
+  variant?: 'synthetic' | 'illustrative';
 }
 export function SyntheticBadge({ variant = 'synthetic' }: SyntheticBadgeProps) {
-  const label = variant === 'mockup' ? 'Static mockup · synthetic data' : variant === 'illustrative' ? 'Illustrative — evaluation runs Dec 19–20' : 'Synthetic demo data';
+  const label = variant === 'illustrative' ? 'Illustrative — evaluation runs Dec 19–20' : 'Synthetic demo data';
   return (
     <span className={cx('cl-synth', `cl-synth--${variant}`)}>
       <FlaskConical size={12} strokeWidth={2} aria-hidden />

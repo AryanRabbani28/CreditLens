@@ -24,7 +24,7 @@ export default function Landing() {
       </header>
 
       <div className="app-dateline">
-        <SyntheticBadge variant="mockup" />
+        <SyntheticBadge />
         <Button variant="filled" size="lg" iconAfter={ArrowRight} onClick={() => router.push('/officer')}>Start the demo</Button>
       </div>
       {lang === 'bn' ? (

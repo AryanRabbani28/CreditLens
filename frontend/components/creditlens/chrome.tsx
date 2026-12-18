@@ -44,7 +44,7 @@ export interface ToolbarProps {
   onLangChange?: (l: Lang) => void;
   /** Officer initials for the avatar. */
   officer?: string;
-  synthetic?: boolean | 'mockup';
+  synthetic?: boolean;
   /** Inline (position: relative) for previews; sticky in the app. */
   inline?: boolean;
 }
@@ -61,7 +61,7 @@ export function Toolbar({ branch = 'Mirpur branch', title, lang = 'en', onLangCh
       </div>
       {title && <div className="cl-toolbar__title">{title}</div>}
       <div className="cl-toolbar__trail">
-        {synthetic && <SyntheticBadge variant={synthetic === 'mockup' ? 'mockup' : 'synthetic'} />}
+        {synthetic && <SyntheticBadge />}
         <SegmentedControl size="sm" label="Language" value={lang} onChange={(v) => onLangChange?.(v as Lang)}
           options={[{ value: 'en', label: 'EN' }, { value: 'bn', label: <span className="cl-bn">বাংলা</span> }]} />
         <button type="button" className={cx('cl-privacy', enabled && 'is-on')} aria-pressed={enabled} aria-label={enabled ? 'Privacy mode on' : 'Privacy mode off'} onClick={() => setEnabled(!enabled)} title="Privacy mode (Shift+P)">
