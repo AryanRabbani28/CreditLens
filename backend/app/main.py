@@ -1,6 +1,7 @@
 import logging
 import os
 import traceback
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -9,7 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from app import db
 from app.errors import ApiError
+from app.models import Base
 from app.routers import (
     assessment,
     borrowers,
@@ -21,7 +24,17 @@ from app.routers import (
     policy,
 )
 
-app = FastAPI(title="CreditLens API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # ponytail: no migrations. create_all adds tables a new slice introduces and never touches existing ones or their
+    # data; it cannot add a column to an existing table. Ceiling: a column change needs `seed.py --reset` (synthetic
+    # data only) or Alembic.
+    Base.metadata.create_all(db.engine)
+    yield
+
+
+app = FastAPI(title="CreditLens API", lifespan=lifespan)
 app.include_router(borrowers.router)
 app.include_router(consents.router)
 app.include_router(documents.router)
