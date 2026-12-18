@@ -11,7 +11,15 @@ from sqlalchemy.orm import Session
 from app.db import dhaka_today, engine
 from app.engine.statement_pdf import render_statement, statement_rows
 from app.engine.synth import demo_profiles, plan_weeks, to_transactions
-from app.models import Base, Borrower, Consent, Declaration, Document
+from app.models import (
+    Base,
+    Borrower,
+    Consent,
+    Declaration,
+    Document,
+    LedgerEntry,
+    LedgerPhoto,
+)
 from app.routers.documents import ingest_statement
 
 FIXTURE = Path(__file__).resolve().parent.parent / "docs/design-system/assets/Fixtures/portfolio.json"
@@ -62,7 +70,36 @@ def seed_rina_evidence(session: Session, today: date) -> None:
     declare("household_expense", profile.household_weekly_taka)
     declare("obligation", profile.instalment_taka, lender="NGO loan", remaining_instalments=18)
     declare("other_income", 2000, earner="spouse", source="wage")
+
+    session.add(Consent(id=uuid4().hex, borrower_id="rina", scope="ledger", given_by="borrower", given_at=now))
+    photo = LedgerPhoto(id=uuid4().hex, borrower_id="rina", width=600, height=800, synthetic=True,
+                        taken_at=datetime.combine(last_sunday, time(18, 30), tzinfo=UTC))
+    session.add(photo)
+    for n, (day, paisa, kind, note) in enumerate(sorted(ledger_lines(rows, last_sunday)), start=1):
+        session.add(LedgerEntry(id=uuid4().hex, photo_id=photo.id, n=n, date=day, amount_paisa=paisa, type=kind,
+                                note=note, marker_x=0.105, marker_y=round(0.155 + 0.1 * (n - 1), 3)))
     session.commit()
+
+
+def ledger_lines(rows, last_sunday: date) -> list[tuple[date, int, str, str]]:
+    """Rina's halkhata page for the last statement week: (date, paisa, type, note).
+
+    Three lines copy bKash rows (one written a day early) so reconciliation has real candidate duplicates; four are
+    cash the statement cannot show (test_ledger checks that they match no statement row).
+    """
+    monday = last_sunday - timedelta(days=6)
+    week = [r for r in rows if r.when.date() >= monday]
+    incomes = [r for r in week if r.category == "business_income"][-2:]
+    supplier = [r for r in week if r.category == "business_expense"][-1]
+    return [
+        (incomes[0].when.date() - timedelta(days=1), incomes[0].amount_paisa, "income", "বিকাশে পেমেন্ট"),
+        (incomes[1].when.date(), incomes[1].amount_paisa, "income", "বিকাশে পেমেন্ট"),
+        (supplier.when.date(), supplier.amount_paisa, "expense", "মাল কেনা, বিকাশে"),
+        (monday, 85_000, "income", "চা বিক্রি"),
+        (monday + timedelta(days=2), 120_000, "income", "চা বিক্রি"),
+        (monday + timedelta(days=3), 30_000, "credit_given", "বাকি"),
+        (monday + timedelta(days=5), 45_000, "expense", "দুধ"),
+    ]
 
 
 def run(engine, reset: bool, today: date) -> int:

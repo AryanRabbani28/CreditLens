@@ -216,3 +216,39 @@ class Decision(Base):
     reason_code: Mapped[str | None]
     reason_text: Mapped[str | None]
     policy_version: Mapped[str]
+
+
+class LedgerPhoto(Base):
+    # No image column yet: upload is cut, so the seeded photo is drawn as a labelled AI-generated placeholder.
+    __tablename__ = "ledger_photos"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    width: Mapped[int]  # pixels
+    height: Mapped[int]
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    synthetic: Mapped[bool]
+
+
+class LedgerEntry(Base):
+    # A photo shows what was written, not that it is true: entries are declared, enforced by the database.
+    __tablename__ = "ledger_entries"
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('income', 'expense', 'credit_given', 'repayment_received')", name="ck_ledger_entries_type"
+        ),
+        CheckConstraint("amount_paisa > 0", name="ck_ledger_entries_amount_paisa"),
+        CheckConstraint("provenance = 'declared'", name="ck_ledger_entries_provenance"),
+        CheckConstraint("marker_x BETWEEN 0 AND 1 AND marker_y BETWEEN 0 AND 1", name="ck_ledger_entries_marker"),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    photo_id: Mapped[str] = mapped_column(ForeignKey("ledger_photos.id"))
+    n: Mapped[int]  # line number on the page, 1-based
+    date: Mapped[date]
+    amount_paisa: Mapped[int]
+    type: Mapped[str]
+    note: Mapped[str | None]  # as written, usually Bangla
+    marker_x: Mapped[float]  # 0-1 of the photo width
+    marker_y: Mapped[float]
+    provenance: Mapped[str] = mapped_column(default="declared")

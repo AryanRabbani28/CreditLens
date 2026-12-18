@@ -282,3 +282,34 @@ class EvidenceMap(CamelModel):
     weekly: list[WeeklyPointOut]
     monthly: list[MonthlyPointOut]
     summary: EvidenceSummary
+
+
+class LedgerPhotoOut(CamelModel):
+    # No url until ledger upload exists: the screen draws a labelled AI-generated placeholder instead.
+    id: str
+    width: int
+    height: int
+    taken_at: datetime.datetime
+    synthetic: bool
+
+
+class LedgerMarker(CamelModel):
+    x: float
+    y: float
+
+
+class LedgerEntryOut(CamelModel):
+    id: str
+    photo_id: str
+    n: int
+    date: datetime.date
+    amount: float  # taka
+    type: Literal["income", "expense", "credit_given", "repayment_received"]
+    note: str | None
+    marker: LedgerMarker
+    provenance: Literal["declared"]
+
+
+class LedgerOut(CamelModel):
+    photos: list[LedgerPhotoOut]
+    entries: list[LedgerEntryOut]

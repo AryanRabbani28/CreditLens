@@ -471,12 +471,16 @@ interface Transaction {
   corrections: Correction[];                           // oldest first, [] when none
 }
 
-interface LedgerPhoto { id: string; url: string; width: number; height: number;
-  takenAt: string; redactions?: { x: number; y: number; w: number; h: number }[] }
+interface LedgerPhoto { id: string; width: number; height: number; takenAt: string; synthetic: boolean;
+  url?: string }   // absent until ledger upload exists: the viewer draws a placeholder labelled AI-generated
 
-interface LedgerEntry { id: string; photoId: string; date: string; amount: number;
+interface LedgerEntry { id: string; photoId: string; n: number;   // line number on the page
+  date: string; amount: number;
   type: 'income' | 'expense' | 'credit_given' | 'repayment_received';
-  marker?: { x: number; y: number }; note?: string }
+  note: string | null; marker: { x: number; y: number };          // 0–1 of the photo
+  provenance: 'declared' }                                         // never observed: a photo shows what was written
+
+interface Ledger { photos: LedgerPhoto[]; entries: LedgerEntry[] }
 
 interface Declaration { id: string; borrowerId: string;
   kind: 'household_expense' | 'business_expense' | 'obligation' | 'other_income';
@@ -587,8 +591,9 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/documents/{docId}/pages/{n}/image?masked=true` | PNG, `Cache-Control: no-store`. `masked=true` (default) serves the masked page, `masked=false` the raw one; masked never falls back to raw. `PAGE_NOT_FOUND` / `PAGE_IMAGE_NOT_FOUND` 404 |
 | GET | `/borrowers/{id}/transactions` | Evidence table; plain `Transaction[]` ordered by date, document, page, row (empty without documents). Errors: `BORROWER_NOT_FOUND` 404 |
 | PATCH | `/transactions/{txId}` | Recategorise. Body `{ category: <one of the fixed categories>, note?: string (max 500) }`; 200 updated `Transaction`. Appends a correction (from, to, by, at, note) and never overwrites the original; the same category again changes nothing. Forecast and affordability use the corrected category. Errors: `TRANSACTION_NOT_FOUND` 404, `VALIDATION_ERROR` 422 |
-| POST | `/borrowers/{id}/ledger-photos` | Halkhata upload |
-| POST/PATCH/DELETE | `/ledger-photos/{photoId}/entries` | Ledger entry form |
+| GET | `/borrowers/{id}/ledger` | Intake ledger viewer, Evidence ledger card and drawer. 200 `Ledger`, entries ordered by date; `{ photos: [], entries: [] }` when there are none. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_WITHDRAWN` 403 once ledger consent is revoked (statement consent is separate) |
+| POST | `/borrowers/{id}/ledger-photos` | Halkhata upload (cut for the finals; seeded pages only) |
+| POST/PATCH/DELETE | `/ledger-photos/{photoId}/entries` | Ledger entry form (cut for the finals) |
 | POST | `/borrowers/{id}/declarations` | Expenses, obligations and other household income (body: `Declaration` without `id`, `borrowerId`, `declaredAt`; amount in BDT, at most 2 decimals; `lender` / `remainingInstalments` obligation only, `earner` / `source` other_income only, else `VALIDATION_ERROR` 422); 201 `Declaration`. Append-only |
 | GET | `/borrowers/{id}/declarations` | Declarations, oldest first |
 | GET | `/borrowers/{id}/evidence-map` | `EvidenceMap`: weekly chart, monthly totals, summary figures, coverage. A week is lean when its business income is below 80% of the median week. 200 with `weeksOfRecords: 0` and null summary values when there are no records |
