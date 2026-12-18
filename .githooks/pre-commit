@@ -1,0 +1,28 @@
+#!/bin/sh
+# Blocks commits outside the Aethermind 2026 build window (rulebook §5.2, AGENTS.md §1).
+# Times are Bangladesh time (UTC+6), compared in UTC so the machine's time zone doesn't matter.
+#   until 20 Dec 11:59 PM          anything
+#   21 Dec 10:00 AM - 12:30 PM     setup and UI polish only: nothing under backend/
+#   any other time after that      nothing
+# Enable once per clone: git config core.hooksPath .githooks
+
+now=${CREDITLENS_NOW_UTC:-$(date -u +%Y%m%d%H%M)}  # override only to test the hook
+
+if [ "$now" -lt 202612201800 ]; then   # before 21 Dec 00:00 BST
+  exit 0
+fi
+
+if [ "$now" -ge 202612210400 ] && [ "$now" -lt 202612210630 ]; then   # 21 Dec 10:00-12:30 BST
+  backend=$(git diff --cached --name-only | grep '^backend/')
+  if [ -z "$backend" ]; then
+    exit 0
+  fi
+  echo "Commit blocked: on 21 Dec only setup and UI polish are allowed, no backend code." >&2
+  echo "Staged backend files:" >&2
+  echo "$backend" >&2
+  exit 1
+fi
+
+echo "Commit blocked: outside the Aethermind build window." >&2
+echo "The build window closed 20 Dec 11:59 PM; on 21 Dec only 10:00 AM-12:30 PM polish is allowed." >&2
+exit 1

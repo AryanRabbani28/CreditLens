@@ -93,6 +93,9 @@ data/private/  real consented data, gitignored
 ### Commands
 
 ```bash
+# once per clone: enforce the build-window deadlines on every commit (.githooks/pre-commit)
+git config core.hooksPath .githooks
+
 # frontend
 cd frontend && npm install
 npm run dev                # http://localhost:3000
