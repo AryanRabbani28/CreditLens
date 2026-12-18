@@ -6,8 +6,8 @@ import { parseSummary } from '@/lib/mock';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import type {
-  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, PolicySettings,
-  ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction,
+  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, Alert, PolicySettings,
+  ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction, WeekReplay,
 } from './types';
 
 const INSUFFICIENT = 'Insufficient evidence to estimate repayment capacity.';
@@ -223,6 +223,70 @@ const decisions: Decision[] = [
   past('s5', '2026-12-03', 'kulsum', 20000, 1400, 'modify', ['FIELD_VISIT_FINDING', 'Stall closes two weeks for the festival season.'], { amount: 20000, instalment: 1250, schedule: 'fitted' }),
 ];
 
+/**
+ * ponytail: a short copy of backend/app/engine/alerts.py pressure_weeks for the offline demo: the latest decision for
+ * Rina against the fixture capacity, next 4 weeks. Unlike the backend it re-fits an approved schedule instead of storing it.
+ */
+function rinaAlerts(): Alert[] {
+  const d = [...decisions].reverse().find((x) => x.borrowerId === RINA);
+  if (!d || d.outcome === 'decline') return [];
+  const s = rinaSchedule(d.loan);
+  const agreed = d.outcome === 'modify' ? s.rigid.weeks.map((w) => ({ ...w, instalment: d.final!.instalment })) : (s[d.recommendation!.schedule] ?? s.rigid).weeks;
+  const today = new Date().toISOString().slice(0, 10);
+  const end = addWeeks(today, 4);
+  const last = new Date(Date.parse(end) - 864e5).toISOString().slice(0, 10);
+  const hits = agreed.filter((w) => addWeeks(w.weekStart, 1) > today && w.weekStart < end && w.instalment > w.capacityP25);
+  if (!hits.length) return [];
+  const bnd = (x: string) => x.replace(/\d/g, (c) => '০১২৩৪৫৬৭৮৯'[+c]);
+  const money = (v: number) => `BDT ${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const day = (iso: string, lang: 'en' | 'bn') => new Date(iso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short' });
+  const same = new Set(hits.map((h) => h.instalment)).size === 1 ? ` (${money(hits[0].instalment)})` : '';
+  return [{
+    id: `pressure_week:${today}`, type: 'pressure_week', triggeredAt: today,
+    message: {
+      en: `In ${hits.length} of the next 4 weeks the planned instalment${same} is above the likely repayment capacity at P25: week${hits.length > 1 ? 's' : ''} of ${hits.map((h) => day(h.weekStart, 'en')).join(', ')}.`,
+      bn: `${bnd(`আগামী 4 সপ্তাহের ${hits.length}টিতে পরিকল্পিত কিস্তি${same}`)} সম্ভাব্য পরিশোধ-সামর্থ্যের (P25) চেয়ে বেশি। সপ্তাহ শুরু: ${hits.map((h) => day(h.weekStart, 'bn')).join(', ')}।`,
+    },
+    rule: { en: `Planned instalment above repayment capacity (P25) · window ${day(today, 'en')} – ${day(last, 'en')}`,
+      bn: `পরিকল্পিত কিস্তি পরিশোধ-সামর্থ্যের (P25) চেয়ে বেশি · সময়কাল ${day(today, 'bn')} – ${day(last, 'bn')}` },
+    facts: hits.map((h) => ({
+      en: `Week of ${day(h.weekStart, 'en')}: capacity ${money(h.capacityP25)}, instalment ${money(h.instalment)}`,
+      bn: `সপ্তাহ শুরু ${day(h.weekStart, 'bn')}: সামর্থ্য ${bnd(money(h.capacityP25))}, কিস্তি ${bnd(money(h.instalment))}`,
+    })),
+    refs: [{ kind: 'model', modelId: 'residual_quantile', version: '0.1', quantile: 'p25', inputs: [],
+      assumptions: ['Weekly P25 business income minus expenses, existing instalments and the safety buffer', 'Instalments as agreed in the latest decision'] },
+      ...txs.filter((t) => t.direction === 'in' && t.category === 'business_income').map((t) => t.source)],
+    weeks: hits.map((h) => ({ weekStart: h.weekStart, instalment: h.instalment, capacityP25: h.capacityP25 })),
+  }];
+}
+
+// ---- demo controls ----
+let weekAdded = false;
+
+/**
+ * ponytail: offline mirror of POST /demo/replay-week. The lines repeat what the seeded backend returns (measured with
+ * a decision on the default loan); the mock's other screens keep their fixtures.
+ */
+function replayWeek(): WeekReplay {
+  if (weekAdded) throw new ApiError(409, 'WEEK_ALREADY_ADDED', 'The prepared week is already on Rina\'s statement. Reset the demo to add it again.');
+  weekAdded = true;
+  const newest = txs.reduce((m, t) => (t.date > m ? t.date : m), '');
+  const to = addWeeks(newest, 1);
+  const day = (iso: string, lang: 'en' | 'bn') => new Date(iso).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: lang === 'bn' ? 'long' : 'short' });
+  const upto = (iso: string) => ({ en: `to ${day(iso, 'en')}`, bn: `${day(iso, 'bn')} পর্যন্ত` });
+  const pair = (en: string) => ({ en, bn: en.replace(/\d/g, (c) => '০১২৩৪৫৬৭৮৯'[+c]) });
+  const rows: SourceRef[] = txs.slice(-8).map((t) => t.source);
+  const model: SourceRef = { kind: 'model', modelId: 'residual_quantile', version: '0.1', quantile: 'p25', inputs: [], assumptions: [] };
+  return {
+    document: { documentId: 'mock-new-week', pageCount: 1, rowCount: 8, dateFrom: new Date(Date.parse(newest) + 864e5).toISOString().slice(0, 10), dateTo: to, warnings: [] },
+    changes: [
+      { key: 'records', area: { en: 'Statement records', bn: 'স্টেটমেন্টের রেকর্ড' }, before: upto(newest), after: upto(to), tone: 'info', refs: rows, value: rows.length, unit: 'count' },
+      { key: 'recommended', area: { en: 'Recommended maximum instalment', bn: 'সুপারিশকৃত সর্বোচ্চ কিস্তি' }, before: pair('BDT 1,458.09'), after: pair('BDT 1,414.91'), tone: 'warning', refs: [model], value: 1414.91, unit: 'BDT' },
+      { key: 'capacity', area: { en: 'Repayment capacity (P25), next week', bn: 'পরিশোধ-সামর্থ্য (P25), আগামী সপ্তাহ' }, before: pair('BDT 2,098.19'), after: pair('BDT 836.42'), tone: 'warning', refs: [model, ...rows], value: 836.42, unit: 'BDT' },
+    ],
+  };
+}
+
 const zone = (h: number) => (h <= 4 ? 'actionable' : h <= 12 ? 'higher_uncertainty' : 'illustrative');
 
 export const mockSource: DataSource = {
@@ -362,6 +426,18 @@ export const mockSource: DataSource = {
   async getLedger(id) {
     requireBorrower(id);
     return id === RINA ? rinaLedger : { photos: [], entries: [] };
+  },
+  async replayWeek() {
+    await wait(400);
+    return replayWeek();
+  },
+  async resetDemo() {
+    weekAdded = false; // ponytail: the /demo page reloads, which resets the rest of the mock's in-memory state
+    return { borrowers: borrowers.length };
+  },
+  async listAlerts(id) {
+    requireBorrower(id);
+    return id === RINA ? rinaAlerts() : [];
   },
   async getReconciliation(id) {
     requireBorrower(id);

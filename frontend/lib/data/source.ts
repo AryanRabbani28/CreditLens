@@ -1,6 +1,6 @@
 import type {
   Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
-  EvidenceMap, ForecastResponse, Ledger, ReconAction, Reconciliation, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
+  EvidenceMap, ForecastResponse, Ledger, ReconAction, Reconciliation, Alert, WeekReplay, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
 import { mockSource } from './mock';
@@ -36,6 +36,12 @@ export interface DataSource {
   getReconciliation(id: string): Promise<Reconciliation>;
   /** Appends an officer action; returns the whole reconciliation. ALREADY_MATCHED 409 if a side is confirmed elsewhere. */
   decideMatch(matchId: string, action: ReconAction): Promise<Reconciliation>;
+  /** Open alerts, computed on request: pressure weeks against the agreed schedule, and stale records. */
+  listAlerts(id: string): Promise<Alert[]>;
+  /** Demo only: adds Rina's prepared synthetic week through the parser and returns what it changed. WEEK_ALREADY_ADDED 409 once it is in. */
+  replayWeek(): Promise<WeekReplay>;
+  /** Demo only: deletes every decision, upload and officer action and loads the seed again. */
+  resetDemo(): Promise<{ borrowers: number }>;
   /** Image for <img src>. `masked: false` is the raw page and must never be used in privacy mode. undefined = draw the synthetic page. */
   pageImageUrl(page: StatementPage, masked: boolean): string | undefined;
 }

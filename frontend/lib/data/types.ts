@@ -163,6 +163,34 @@ export const ReconciliationSchema = z.object({
 });
 export type Reconciliation = z.infer<typeof ReconciliationSchema>;
 
+// Alerts are computed on request from rules over computed facts; text is template-built, never by an LLM.
+const PairSchema = z.object({ en: z.string(), bn: z.string() });
+export const AlertSchema = z.looseObject({
+  id: z.string(),
+  type: z.enum(['pressure_week', 'stale_records']),
+  triggeredAt: z.string(),
+  message: PairSchema,
+  rule: PairSchema, // the rule that fired, with threshold and window
+  facts: z.array(PairSchema),
+  refs: z.array(SourceRefSchema).min(1), // an alert never appears without a source
+  weeks: z.array(z.object({ weekStart: z.string(), instalment: z.number(), capacityP25: z.number() })).optional(),
+});
+export type Alert = z.infer<typeof AlertSchema>;
+
+// Demo controls: the prepared synthetic week and what it changed, each line with its sources.
+export const ChangeLineSchema = z.looseObject({
+  key: z.enum(['records', 'recommended', 'capacity', 'pressure']),
+  area: PairSchema, before: PairSchema, after: PairSchema,
+  tone: z.enum(['info', 'warning', 'critical', 'positive']),
+  refs: z.array(SourceRefSchema).min(1),
+  value: z.number().nullable(), // the new figure, for the evidence drawer; null without evidence
+  unit: z.enum(['BDT', 'count', 'weeks']),
+});
+export type ChangeLine = z.infer<typeof ChangeLineSchema>;
+export const WeekReplaySchema = z.looseObject({ document: DocumentSummarySchema, changes: z.array(ChangeLineSchema) });
+export type WeekReplay = z.infer<typeof WeekReplaySchema>;
+export const DemoResetSchema = z.looseObject({ borrowers: z.number() });
+
 export const StatementPageSchema = z.looseObject({
   documentId: z.string(),
   page: z.number(),

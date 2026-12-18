@@ -365,3 +365,40 @@ class ReconSummary(CamelModel):
 class Reconciliation(CamelModel):
     candidates: list[ReconCandidate]
     summary: ReconSummary | None
+
+
+class AlertWeek(CamelModel):
+    week_start: datetime.date
+    instalment: float  # taka, as agreed in the decision
+    capacity_p25: float  # taka, from today's forecast
+
+
+class AlertOut(CamelModel):
+    id: str  # "<type>:<triggered date>"; alerts are computed on request, not stored
+    type: Literal["pressure_week", "stale_records"]
+    triggered_at: datetime.date
+    message: ReasonOut  # {en, bn}
+    rule: ReasonOut  # the rule that fired, with threshold and window
+    facts: list[ReasonOut]  # the computed facts the text was built from
+    refs: list[dict[str, Any]]  # SourceRef, at least one
+    weeks: list[AlertWeek] | None = None  # pressure_week only
+
+
+class ChangeLineOut(CamelModel):
+    key: Literal["records", "recommended", "capacity", "pressure"]
+    area: ReasonOut
+    before: ReasonOut
+    after: ReasonOut
+    tone: Literal["info", "warning", "critical", "positive"]
+    refs: list[dict[str, Any]]  # SourceRef, at least one
+    value: float | None  # the new figure: taka for BDT; None without evidence
+    unit: Literal["BDT", "count", "weeks"]
+
+
+class WeekReplay(CamelModel):
+    document: DocumentSummary
+    changes: list[ChangeLineOut]
+
+
+class DemoReset(CamelModel):
+    borrowers: int

@@ -152,13 +152,6 @@ export const alert = {
   cached: true,
 };
 
-export const changes = [
-  { area: 'Lean-week map', before: 'No lean week in next 4', after: 'Week of 14 Dec projected lean (P50 −22%)', tone: 'warning' },
-  { area: 'Affordability', before: 'BDT 1,500', after: 'BDT 1,100', tone: 'critical' },
-  { area: 'Schedule', before: '1 pressure week', after: '2 pressure weeks', tone: 'critical' },
-  { area: 'Detected', before: '—', after: 'New recurring outflow BDT 700 weekly (inferred, confirm)', tone: 'info' },
-] as const;
-
 export const passport = {
   token: 'k7Qm2xLp',
   url: 'https://creditlens.app/p/k7Qm2xLp',

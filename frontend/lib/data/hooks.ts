@@ -18,6 +18,7 @@ export const useTransactions = (id: string) => useQuery({ queryKey: ['transactio
 export const useEvidenceMap = (id: string) => useQuery({ queryKey: ['evidence-map', id], queryFn: () => dataSource.getEvidenceMap(id) });
 export const useLedger = (id: string) => useQuery({ queryKey: ['ledger', id], queryFn: () => dataSource.getLedger(id) });
 export const useReconciliation = (id: string) => useQuery({ queryKey: ['reconciliation', id], queryFn: () => dataSource.getReconciliation(id) });
+export const useAlerts = (id: string) => useQuery({ queryKey: ['alerts', id], queryFn: () => dataSource.listAlerts(id) });
 export const useStatementPage = (docId?: string, n?: number) =>
   useQuery({ queryKey: ['statement-page', docId, n], queryFn: () => dataSource.getStatementPage(docId!, n!), enabled: docId !== undefined && n !== undefined });
 
@@ -25,7 +26,7 @@ export function useSavePolicy() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: PolicyInput) => dataSource.putPolicy(input),
-    onSuccess: () => Promise.all(['policy', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+    onSuccess: () => Promise.all(['policy', 'affordability', 'schedule', 'alerts'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 }
 
@@ -33,8 +34,19 @@ export function useCreateDecision(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: DecisionInput) => dataSource.createDecision(id, input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['decisions'] }),
+    onSuccess: () => Promise.all(['decisions', 'alerts'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
+}
+
+/** Demo controls change everything server-side, so every cached query is refetched. */
+export function useReplayWeek() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => dataSource.replayWeek(), onSuccess: () => qc.invalidateQueries() });
+}
+
+export function useResetDemo() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => dataSource.resetDemo(), onSuccess: () => qc.invalidateQueries() });
 }
 
 export function useCreateDeclaration(id: string) {

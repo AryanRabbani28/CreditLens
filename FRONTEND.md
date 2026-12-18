@@ -569,9 +569,24 @@ interface ScheduleResult { feasible: boolean; rigid: ScheduleOption; fitted?: Sc
 // capacityP25 = that week's P25 business income minus the affordability deductions (expenses, instalments, buffer).
 // fitted is absent when the equal instalment already breaks the lender's min or max instalment.
 
-interface Alert { id: string; type: 'falling_inflows' | 'new_recurring_debt' | 'missed_instalment' | 'stale_records';
-  triggeredAt: string; rule: string; refs: SourceRef[];
-  explanation?: { bn: string; en: string; facts: string[]; cached: boolean } }
+interface Alert {                    // computed on each request, not stored; text from templates over computed facts
+  id: string;                         // "<type>:<triggeredAt>"
+  type: 'pressure_week' | 'stale_records';   // falling inflows, new recurring debt, missed instalment: not built
+  triggeredAt: string;                // date
+  message: { en: string; bn: string };
+  rule: { en: string; bn: string };   // the rule that fired, with threshold and window
+  facts: { en: string; bn: string }[];
+  refs: SourceRef[];                  // at least one
+  weeks?: { weekStart: string; instalment: number; capacityP25: number }[] }  // pressure_week only
+
+interface ChangeLine {                 // "What changed" after the new week; demo controls only
+  key: 'records' | 'recommended' | 'capacity' | 'pressure';   // 'pressure' only when a schedule is agreed
+  area: { en: string; bn: string }; before: { en: string; bn: string }; after: { en: string; bn: string };
+  tone: 'info' | 'warning' | 'critical' | 'positive';
+  refs: SourceRef[];                   // at least one
+  value: number | null; unit: 'BDT' | 'count' | 'weeks';      // the new figure, for the evidence drawer
+}
+interface WeekReplay { document: DocumentSummary; changes: ChangeLine[] }
 
 interface Decision { id: string; borrowerId: string; at: string; officer: string;
   loan: { principal: number; serviceCharge: number; tenorWeeks: number };   // the loan the officer assessed
@@ -624,12 +639,12 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/borrowers/{id}/schedule?principal=&serviceCharge=&tenorWeeks=` | Rigid vs fitted; 200 `ScheduleResult`. Amounts in BDT; first instalment is the Monday after today. Lender policy supplies min/max instalment and max weekly shift. Errors: `BORROWER_NOT_FOUND` 404, `INSUFFICIENT_EVIDENCE` 422 with `details.missing` (same rules as affordability), `VALIDATION_ERROR` 422 (missing terms, principal ≤ 0, tenor outside the policy range) |
 | POST | `/borrowers/{id}/decisions` | Decision form. Body `{ loan: {principal, serviceCharge, tenorWeeks}, outcome, final?, reasonCode?, reasonText?, officer }`; 201 `Decision`. The server computes `recommendation` (a client-sent one is refused). Modify and Decline need `reasonCode` (§6.5 codes) and `reasonText` of 10–500 characters; `final` with Modify only. Approve without enough evidence → `INSUFFICIENT_EVIDENCE` 422 (Modify and Decline still allowed). Append-only: no update or delete. Errors: `BORROWER_NOT_FOUND` 404, `VALIDATION_ERROR` 422 (including tenor outside policy) |
 | GET | `/decisions/overrides` | Override log: every `Decision`, newest first; `isOverride` marks those that differ from the recommendation |
-| GET | `/borrowers/{id}/alerts` | Alerts tab |
+| GET | `/borrowers/{id}/alerts` | Alerts tab. 200 `Alert[]`: `pressure_week` when an instalment agreed in the latest Approve/Modify decision is above that week's P25 repayment capacity in the next 4 weeks (the agreed weekly schedule is stored with the decision); `stale_records` when the newest statement row is over 14 days old. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_WITHDRAWN` 403 (statement consent) |
 | GET/PUT | `/policy` | Policy settings. GET returns the latest `PolicySettings` (defaults if none stored); PUT appends a new version (body: `PolicySettings` without `version`, `createdAt`; min ≤ max, else `VALIDATION_ERROR` 422) and applies to new assessments only |
 | POST | `/passport/shares` · DELETE `/passport/shares/{id}` | Passport controls |
 | GET | `/p/{token}` | Public Passport |
 | GET | `/model-card` | Model card |
-| POST | `/demo/reset` · POST `/demo/replay-week` | Demo controls (demo builds only) |
+| POST | `/demo/replay-week` → `WeekReplay` · POST `/demo/reset` → `{ borrowers }` | Demo controls. 404 unless the API has `DEMO_CONTROLS=1`. Replay adds Rina's prepared synthetic week (the 17th, held back by the seed) through the parser; `WEEK_ALREADY_ADDED` 409 the second time, `DEMO_NOT_SEEDED` 409 without her statement. Reset deletes every row and loads the seed again. |
 
 With statement consent withdrawn, the transactions, evidence-map, page and image endpoints and PATCH return `CONSENT_WITHDRAWN` 403 ("Statement consent was withdrawn.").
 
@@ -691,10 +706,10 @@ Priority if time runs short (cut from the bottom):
 
 ### 11.2 Demo controls (`/demo`, demo builds only)
 
-- **Reset demo state** (calls `/demo/reset`): restores seeded borrowers, clears shares and decisions.
+- **Reset demo state** (calls `/demo/reset`): restores seeded borrowers, clears shares and decisions. Asks for a second click first.
 - **Replay new week** (calls `/demo/replay-week`): applies the prepared week server-side if a live upload fails.
 - **Data source switch:** shows whether the app is on `http` or `mock`.
-- Hidden from navigation; reachable by URL or `Shift+D`.
+- Hidden from navigation; reachable by URL (`/demo`).
 
 ### 11.3 Fallbacks
 

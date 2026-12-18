@@ -1,6 +1,6 @@
 import pytest
 
-from tests.test_schedule_api import LOAN, rina
+from tests.test_schedule_api import LOAN, rina, rina_after_new_week
 
 APPROVE = {"loan": LOAN, "outcome": "approve", "officer": "Tania A."}
 REASON = {"reasonCode": "BORROWER_REQUEST", "reasonText": "Borrower asked for a smaller loan."}
@@ -17,7 +17,7 @@ def code(r):
 
 
 def test_approve_records_the_server_side_recommendation(env):
-    client = rina(env)
+    client = rina_after_new_week(env)  # a pressure week, so the fitted schedule is recommended
     r = post(client, APPROVE)
     assert r.status_code == 201
     d = r.json()

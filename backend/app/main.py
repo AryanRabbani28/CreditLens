@@ -14,11 +14,13 @@ from app import db
 from app.errors import ApiError
 from app.models import Base
 from app.routers import (
+    alerts,
     assessment,
     borrowers,
     consents,
     decisions,
     declarations,
+    demo,
     documents,
     evidence,
     ledger,
@@ -38,6 +40,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="CreditLens API", lifespan=lifespan)
 app.include_router(borrowers.router)
+app.include_router(alerts.router)
 app.include_router(consents.router)
 app.include_router(documents.router)
 app.include_router(declarations.router)
@@ -47,6 +50,7 @@ app.include_router(evidence.router)
 app.include_router(ledger.router)
 app.include_router(reconciliation.router)
 app.include_router(decisions.router)
+app.include_router(demo.router)
 logger = logging.getLogger("creditlens")
 
 

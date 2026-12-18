@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import uuid4
@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from app.db import dhaka_today, get_db
 from app.engine.affordability import INSUFFICIENT
 from app.errors import ApiError
-from app.models import Borrower, Decision
-from app.routers.assessment import plan_schedule
+from app.models import Borrower, Decision, PlannedInstalment
+from app.routers.assessment import first_instalment, plan_schedule
 from app.schemas import CamelModel, DecisionOut, paisa, taka
 
 Db = Annotated[Session, Depends(get_db)]
@@ -104,6 +104,17 @@ def create_decision(borrower_id: str, body: DecisionIn, db: Db, today: Today):
         reason_code=body.reason_code, reason_text=text, policy_version=policy.version,
     )
     db.add(d)
+    db.flush()
+    if body.outcome == "approve":
+        agreed = (fitted if moved else result["rigid"])["weeks"]
+        planned = [(date.fromisoformat(w["week_start"]), w["instalment"]) for w in agreed]
+    elif body.outcome == "modify":
+        # ponytail: the officer's instalment every week; a modified fitted schedule is not stored week by week
+        start = first_instalment(today)
+        planned = [(start + timedelta(weeks=i), d.final_instalment_paisa) for i in range(loan.tenor_weeks)]
+    else:
+        planned = []
+    db.add_all(PlannedInstalment(decision_id=d.id, week_start=w, instalment_paisa=v) for w, v in planned)
     db.commit()
     return to_decision(d)
 

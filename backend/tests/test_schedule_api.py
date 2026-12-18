@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 from sqlalchemy.orm import Session
 
+from app.demo_data import add_new_week
 from seed import seed_rina_evidence
 from tests.test_assessment import INSUFFICIENT, load_moriom
 
@@ -16,6 +17,14 @@ def rina(env):
     with Session(engine) as s:
         seed_rina_evidence(s, TODAY)
         s.commit()
+    return client
+
+
+def rina_after_new_week(env):
+    """Rina once the prepared slow week is in: next week's capacity dips, so the schedule has something to fit."""
+    client = rina(env)
+    with Session(env[1]) as s:
+        add_new_week(s)
     return client
 
 
@@ -51,7 +60,7 @@ def test_schedule_keeps_totals_and_uses_weekly_capacity(env):
 
 
 def test_feasible_loan_removes_pressure_weeks(env):
-    client = rina(env)
+    client = rina_after_new_week(env)
     s = client.get("/borrowers/rina/schedule", params={"principal": 13000, "serviceCharge": 1300,
                                                        "tenorWeeks": 16}).json()
     assert s["rigid"]["pressureWeeks"] >= 1
@@ -60,7 +69,7 @@ def test_feasible_loan_removes_pressure_weeks(env):
 
 
 def test_pressure_that_cannot_be_avoided_says_so(env):
-    client = rina(env)
+    client = rina_after_new_week(env)
     s = client.get("/borrowers/rina/schedule", params=LOAN).json()
     assert s["feasible"] is False and s["message"] == NO_SCHEDULE
     assert 1 <= s["fitted"]["pressureWeeks"] <= s["rigid"]["pressureWeeks"]

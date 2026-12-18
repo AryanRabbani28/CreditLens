@@ -80,7 +80,7 @@ uvicorn app.main:app --reload   # http://localhost:8000/docs
 pytest
 ```
 
-The backend reads `DATABASE_URL` and `ALLOWED_ORIGINS` (comma-separated CORS origins) from the environment.
+The backend reads `DATABASE_URL` and `ALLOWED_ORIGINS` (comma-separated CORS origins) from the environment. Set `DEMO_CONTROLS=1` only on the demo deployment: it turns on `POST /demo/replay-week` and `POST /demo/reset`, and reset deletes every row before loading the synthetic seed again.
 
 Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to regenerate `app/tokens.css`.
 

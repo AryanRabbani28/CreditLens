@@ -269,3 +269,14 @@ class ReconciliationAction(Base):
     action: Mapped[str]
     by: Mapped[str]
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PlannedInstalment(Base):
+    # The weekly schedule agreed in a decision, fixed at that moment so later forecasts are compared against it
+    # rather than re-fitted around. Approve: the recommended schedule; Modify: the officer's instalment each week.
+    __tablename__ = "planned_instalments"
+    __table_args__ = (CheckConstraint("instalment_paisa > 0", name="ck_planned_instalments_paisa"),)
+
+    decision_id: Mapped[str] = mapped_column(ForeignKey("decisions.id"), primary_key=True)
+    week_start: Mapped[date] = mapped_column(primary_key=True)  # Monday
+    instalment_paisa: Mapped[int]

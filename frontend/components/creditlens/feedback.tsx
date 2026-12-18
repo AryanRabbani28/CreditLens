@@ -2,8 +2,8 @@
 // Feedback: Banner, AlertCard, ChangeSummary, EmptyState.
 import * as React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Info, TriangleAlert, Clock, CircleCheck, CircleAlert, ChevronDown, FileText, ArrowRight, TrendingDown, Database } from 'lucide-react';
-import { cx, formatDate } from './util';
+import { Info, TriangleAlert, Clock, CircleCheck, CircleAlert, ChevronDown, FileText, ArrowRight, TrendingDown } from 'lucide-react';
+import { cx, formatDate, useLang } from './util';
 import { Button } from './core';
 
 // ---------------- Banner ----------------
@@ -32,43 +32,43 @@ export function Banner({ tone = 'info', title, children, action, icon }: BannerP
 
 // ---------------- AlertCard ----------------
 export interface AlertCardProps {
-  titleBn: string;
-  titleEn: string;
-  /** LLM-rephrased explanation (from the backend; the frontend never generates text). */
-  bn: string;
-  en?: string;
-  rule: string;
-  facts: string[];
+  title: { en: string; bn: string };
+  /** Built by the backend from templates over computed facts; the frontend never generates the text. */
+  message: { en: string; bn: string };
+  /** The rule that fired, with its threshold and data window. */
+  rule: { en: string; bn: string };
+  facts: { en: string; bn: string }[];
   triggeredAt: string;
-  cached?: boolean;
   onViewSource?: () => void;
-  /** Show English under the Bangla. */
   showEnglish?: boolean;
 }
-/** An early-warning alert in Bangla, with the rule that fired and the structured facts the text was built from. */
-export function AlertCard({ titleBn, titleEn, bn, en, rule, facts, triggeredAt, cached, onViewSource, showEnglish = true }: AlertCardProps) {
+/** An early-warning alert, Bangla first, with the rule that fired and the facts the text was built from. */
+export function AlertCard({ title, message, rule, facts, triggeredAt, onViewSource, showEnglish = true }: AlertCardProps) {
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
+  const lang = useLang();
+  const t = (p: { en: string; bn: string }) => (lang === 'bn' ? p.bn : p.en);
   return (
     <article className="cl-alert">
       <header className="cl-alert__head">
         <span className="cl-alert__icon"><TrendingDown size={18} strokeWidth={2} /></span>
         <div>
-          <h3 className="cl-alert__title cl-bn">{titleBn}</h3>
-          <div className="cl-alert__sub">{titleEn} · {formatDate(triggeredAt)} {triggeredAt.slice(11, 16)}</div>
+          <h3 className="cl-alert__title cl-bn">{title.bn}</h3>
+          <div className="cl-alert__sub">{title.en} · {formatDate(triggeredAt, { lang })}</div>
         </div>
-        {cached && <span className="cl-cached" title="Explanation served from cache"><Database size={11} strokeWidth={2.2} />Cached response</span>}
       </header>
-      <p className="cl-alert__bn cl-bn">{bn}</p>
-      {showEnglish && en && <p className="cl-alert__en">{en}</p>}
-      <div className="cl-alert__rule"><span className="cl-section-label">Rule</span>{rule}</div>
+      <p className="cl-alert__bn cl-bn">{message.bn}</p>
+      {showEnglish && <p className="cl-alert__en">{message.en}</p>}
+      <div className="cl-alert__rule"><span className="cl-section-label">{t({ en: 'Rule', bn: 'নিয়ম' })}</span>{t(rule)}</div>
       <button type="button" className="cl-disclose" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <ChevronDown size={14} strokeWidth={2.2} className={cx('cl-disclose__chev', open && 'is-open')} />Based on these facts
+        <ChevronDown size={14} strokeWidth={2.2} className={cx('cl-disclose__chev', open && 'is-open')} />{t({ en: 'Based on these facts', bn: 'যে তথ্যের ভিত্তিতে' })}
       </button>
-      {open && <ul id={id} className="cl-alert__facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul>}
-      <footer className="cl-alert__foot">
-        <Button size="sm" variant="tinted" icon={FileText} onClick={onViewSource}>View source rows</Button>
-      </footer>
+      {open && <ul id={id} className="cl-alert__facts">{facts.map((f) => <li key={f.en}>{t(f)}</li>)}</ul>}
+      {onViewSource && (
+        <footer className="cl-alert__foot">
+          <Button size="sm" variant="tinted" icon={FileText} onClick={onViewSource}>{t({ en: 'View sources', bn: 'উৎস দেখুন' })}</Button>
+        </footer>
+      )}
     </article>
   );
 }

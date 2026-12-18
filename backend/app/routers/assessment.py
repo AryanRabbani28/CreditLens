@@ -165,6 +165,19 @@ def _option(o: dict) -> dict:
                        "capacity_p25": taka(w["capacity_p25"]), "pressure": w["pressure"]} for w in o["weeks"]]}
 
 
+def first_instalment(today: date) -> date:
+    return today + timedelta(days=7 - today.weekday())  # the Monday after today
+
+
+def weekly_capacity(out: dict, series: list, horizons: int) -> dict[date, int]:
+    """{week_start: paisa} repayment capacity at P25: that week's P25 business income minus the affordability
+    deductions (expenses, existing instalments, buffer). `out` must be an ok affordability result."""
+    steps = {s["key"]: s["value"]["value"] for s in out["steps"]}
+    deductions = steps["income"] - steps["remaining"]
+    # ponytail: the same weekly deductions every week; only the P25 income varies week to week
+    return {p["week_start"]: p["p25"] - deductions for p in forecast(series, horizons)}
+
+
 def plan_schedule(db: Session, borrower_id: str, today: date, principal: Decimal, service_charge: Decimal,
                   tenor_weeks: int) -> tuple[dict, dict | None, PolicySettings]:
     """(affordability output, fit_schedule result or None when evidence is insufficient, policy). Paisa inside."""
@@ -177,15 +190,12 @@ def plan_schedule(db: Session, borrower_id: str, today: date, principal: Decimal
     if out["status"] != "ok":
         return out, None, policy
 
-    start = today + timedelta(days=7 - today.weekday())  # first instalment: the Monday after today
+    start = first_instalment(today)
     first = (start - series[-1][0]).days // 7  # forecast horizon of the first instalment week
-    steps = {s["key"]: s["value"]["value"] for s in out["steps"]}
-    deductions = steps["income"] - steps["remaining"]  # expenses, instalments and buffer, in paisa
-    # ponytail: the same weekly deductions every week; only the P25 income varies week to week
-    points = forecast(series, first + tenor_weeks - 1)[first - 1:]
+    cap = weekly_capacity(out, series, first + tenor_weeks - 1)
     result = fit_schedule(
         principal=paisa(principal), service_charge=paisa(service_charge), tenor_weeks=tenor_weeks,
-        start_week=start.isoformat(), capacity_p25=[p["p25"] - deductions for p in points],
+        start_week=start.isoformat(), capacity_p25=[cap[start + timedelta(weeks=i)] for i in range(tenor_weeks)],
         min_instalment=paisa(policy.min_instalment), max_shift=paisa(policy.max_weekly_shift),
         max_instalment=paisa(policy.max_instalment),
     )

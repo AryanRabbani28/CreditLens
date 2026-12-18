@@ -6,20 +6,12 @@ subtracts the matches the officer confirmed.
 """
 
 from app.engine.evidence import statement_row_ref
+from app.engine.text import bdt as _bdt
+from app.engine.text import bn as _bn
 
 MAX_DAYS = 2
 DIRECTION = {"income": "in", "repayment_received": "in", "expense": "out", "credit_given": "out"}
 BKASH_WORDS = ("বিকাশ", "bkash")
-BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
-
-
-def _bdt(paisa: int) -> str:
-    taka = paisa / 100
-    return f"BDT {taka:,.0f}" if paisa % 100 == 0 else f"BDT {taka:,.2f}"
-
-
-def _bn(s: str) -> str:
-    return s.translate(BN_DIGITS)
 
 
 def ledger_ref(e: dict) -> dict:
