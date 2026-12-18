@@ -359,7 +359,7 @@ export function ScheduleCompare({ weeks, show = 'both', height = 260, lang }: Sc
   return (
     <div className="cl-chart" ref={ref}>
       <ChartLegend items={[
-        ...(show !== 'fitted' ? [{ key: 'r', label: `Rigid · ${pressure('rigid')} pressure weeks`, mark: 'bar-out' as const }] : []),
+        ...(show !== 'fitted' ? [{ key: 'r', label: `Rigid · ${pressure('rigid')} pressure week${pressure('rigid') === 1 ? '' : 's'}`, mark: 'bar-out' as const }] : []),
         ...(show !== 'rigid' ? [{ key: 'f', label: `Fitted · ${pressure('fitted')} pressure week${pressure('fitted') === 1 ? '' : 's'}`, mark: 'bar-in' as const }] : []),
         { key: 'c', label: 'Capacity (P25)', mark: 'line' },
         { key: 'p', label: 'Repayment-pressure week', mark: 'pressure' },

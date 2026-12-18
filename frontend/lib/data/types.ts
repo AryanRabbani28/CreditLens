@@ -194,6 +194,30 @@ export const AffordabilitySchema = z.looseObject({
 });
 export type Affordability = z.infer<typeof AffordabilitySchema>;
 
+export const ScheduleOptionSchema = z.looseObject({
+  kind: z.enum(['rigid', 'fitted']),
+  weeks: z.array(z.looseObject({
+    weekStart: z.string(),
+    instalment: z.number(),
+    capacityP25: z.number(), // that week's P25 business income minus the affordability deductions
+    pressure: z.boolean(),
+  })),
+  totals: z.looseObject({ principal: z.number(), serviceCharge: z.number(), totalRepayment: z.number(), maturity: z.string() }),
+  pressureWeeks: z.number(),
+});
+export type ScheduleOption = z.infer<typeof ScheduleOptionSchema>;
+
+export const ScheduleResultSchema = z.looseObject({
+  feasible: z.boolean(),
+  rigid: ScheduleOptionSchema,
+  fitted: ScheduleOptionSchema.optional(), // absent when the equal instalment breaks the lender's min or max
+  constraints: z.array(z.string()),
+  message: z.string().optional(), // set when no schedule within lender limits avoids pressure weeks
+  policyVersion: z.string(),
+});
+export type ScheduleResult = z.infer<typeof ScheduleResultSchema>;
+export interface LoanTerms { principal: number; serviceCharge: number; tenorWeeks: number }
+
 export const PolicySettingsSchema = z.looseObject({
   version: z.string(),
   createdAt: z.string().nullable(),

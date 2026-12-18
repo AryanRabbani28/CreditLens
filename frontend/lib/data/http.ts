@@ -3,7 +3,7 @@ import { ApiError } from './errors';
 import type { DataSource } from './source';
 import {
   AffordabilitySchema, BorrowerSummarySchema, ConsentRecordSchema, DeclarationSchema, DocumentSummarySchema,
-  EvidenceMapSchema, ForecastResponseSchema, PolicySettingsSchema, StatementPageSchema, TransactionSchema,
+  EvidenceMapSchema, ForecastResponseSchema, PolicySettingsSchema, ScheduleResultSchema, StatementPageSchema, TransactionSchema,
 } from './types';
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
@@ -55,6 +55,10 @@ export const httpSource: DataSource = {
   getBorrower: (id) => request(b(id), BorrowerSummarySchema),
   getForecast: (id) => request(`${b(id)}/forecast`, ForecastResponseSchema),
   getAffordability: (id) => request(`${b(id)}/affordability`, AffordabilitySchema),
+  getSchedule: (id, { principal, serviceCharge, tenorWeeks }) => {
+    const q = new URLSearchParams({ principal: String(principal), serviceCharge: String(serviceCharge), tenorWeeks: String(tenorWeeks) });
+    return request(`${b(id)}/schedule?${q}`, ScheduleResultSchema);
+  },
   getPolicy: () => request('/policy', PolicySettingsSchema),
   putPolicy: (input) => request('/policy', PolicySettingsSchema, { method: 'PUT', body: input }),
   listDeclarations: (id) => request(`${b(id)}/declarations`, z.array(DeclarationSchema)),

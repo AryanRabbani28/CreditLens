@@ -1,13 +1,13 @@
 import {
-  affordability as affordabilitySteps, borrowers, existingInstalment, forecast as forecastFixture, rina, statementPage, summary,
-  transactions, weekly,
+  affordability as affordabilitySteps, borrowers, existingInstalment, forecast as forecastFixture, rina, schedule as scheduleFixture,
+  statementPage, summary, transactions, weekly,
 } from '@/components/creditlens/fixtures';
 import { parseSummary } from '@/lib/mock';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import type {
-  Affordability, ConsentRecord, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, PolicySettings,
-  SourceRef, StatementRowRef, TracedValue, Transaction,
+  Affordability, ConsentRecord, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, LoanTerms, PolicySettings,
+  ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction,
 } from './types';
 
 const INSUFFICIENT = 'Insufficient evidence to estimate repayment capacity.';
@@ -120,6 +120,53 @@ const emptyMap: EvidenceMap = {
   summary: { avgWeeklyIncome: null, volatility: null, leanWeeks: null, obligations: null },
 };
 
+const NO_SCHEDULE = 'No schedule within lender limits avoids pressure weeks. Consider reviewing loan size or tenor.';
+const addWeeks = (iso: string, n: number) => new Date(Date.parse(iso) + n * 7 * 864e5).toISOString().slice(0, 10);
+
+/**
+ * ponytail: a short copy of backend/app/engine/schedule.py so the offline demo reacts to the loan terms; the backend is
+ * the source of truth. Capacity comes from the fixture (repeated past 16 weeks). Whole paisa inside, taka out.
+ */
+function rinaSchedule({ principal, serviceCharge, tenorWeeks: n }: LoanTerms): ScheduleResult {
+  const p = (taka: number) => Math.round(taka * 100);
+  const fx = scheduleFixture.weeks;
+  const cap = Array.from({ length: n }, (_, i) => p(fx[i % fx.length].capacityP25));
+  const total = p(principal) + p(serviceCharge);
+  const now = new Date();
+  const start = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + 7 - ((now.getDay() + 6) % 7))).toISOString().slice(0, 10); // Monday after today
+  const base = Math.floor(total / n), rem = total % n;
+  const rigid = Array.from({ length: n }, (_, i) => base + (i >= n - rem ? 1 : 0));
+  const [min, max, shift] = [p(policy.minInstalment), p(policy.maxInstalment), p(policy.maxWeeklyShift)];
+  const lb = rigid.map((r) => Math.max(min, r - shift));
+  const ub = rigid.map((r) => Math.min(max, r + shift));
+  const option = (kind: 'rigid' | 'fitted', x: number[]): ScheduleOption => {
+    const weeks = x.map((v, i) => ({ weekStart: addWeeks(start, i), instalment: v / 100, capacityP25: cap[i] / 100, pressure: v > cap[i] || cap[i] <= 0 }));
+    return { kind, weeks, pressureWeeks: weeks.filter((w) => w.pressure).length,
+      totals: { principal, serviceCharge, totalRepayment: total / 100, maturity: weeks[n - 1].weekStart } };
+  };
+  const bdt = (v: number) => `BDT ${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const constraints = [`Each weekly instalment moves at most ${bdt(policy.maxWeeklyShift)} from the equal schedule`,
+    `Each instalment is at least ${bdt(policy.minInstalment)}`, `Each instalment is at most ${bdt(policy.maxInstalment)}`,
+    'Maturity unchanged', 'Total repayment unchanged'];
+  const out = { rigid: option('rigid', rigid), constraints, policyVersion: policy.version };
+  if (rigid.some((r, i) => lb[i] > r || ub[i] < r)) return { ...out, feasible: false, message: NO_SCHEDULE };
+  const x = [...rigid];
+  let freed = 0;
+  x.forEach((v, i) => { if (v > cap[i]) { const to = Math.max(lb[i], cap[i]); freed += v - to; x[i] = to; } });
+  const give = (room: (i: number) => number) => {
+    for (const i of x.map((_, i) => i).sort((a, b) => room(b) - room(a) || a - b)) {
+      const add = Math.min(freed, Math.max(room(i), 0));
+      x[i] += add; freed -= add;
+    }
+  };
+  give((i) => Math.min(ub[i], cap[i]) - x[i]);
+  give((i) => (x[i] > cap[i] ? ub[i] - x[i] : 0));
+  give((i) => (x[i] <= cap[i] ? ub[i] - x[i] : 0));
+  const fitted = option('fitted', x);
+  const feasible = fitted.pressureWeeks === 0;
+  return { ...out, fitted, feasible, ...(feasible ? {} : { message: NO_SCHEDULE }) };
+}
+
 const zone = (h: number) => (h <= 4 ? 'actionable' : h <= 12 ? 'higher_uncertainty' : 'illustrative');
 
 export const mockSource: DataSource = {
@@ -150,6 +197,19 @@ export const mockSource: DataSource = {
       status: 'insufficient_evidence', message: INSUFFICIENT, policyVersion: policy.version,
       missing: ['Fewer than 8 weeks of records', 'No household expense declaration', 'No business expense record or declaration', 'No forecast for the next 4 weeks'],
     };
+  },
+  async getSchedule(id, terms): Promise<ScheduleResult> {
+    requireBorrower(id);
+    if (!(terms.principal > 0) || !(terms.serviceCharge >= 0)) {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Principal must be above 0 and service charge at least 0.', {});
+    }
+    if (!Number.isInteger(terms.tenorWeeks) || terms.tenorWeeks < policy.tenorMinWeeks || terms.tenorWeeks > policy.tenorMaxWeeks) {
+      throw new ApiError(422, 'VALIDATION_ERROR', `Tenor must be ${policy.tenorMinWeeks}–${policy.tenorMaxWeeks} weeks under lender policy.`, {});
+    }
+    if (id !== RINA) {
+      throw new ApiError(422, 'INSUFFICIENT_EVIDENCE', INSUFFICIENT, { missing: ['Fewer than 8 weeks of records'] });
+    }
+    return rinaSchedule(terms);
   },
   async getPolicy() {
     return policy;

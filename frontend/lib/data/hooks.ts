@@ -2,13 +2,15 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataSource } from './source';
-import type { ConsentScope, DeclarationInput, DocumentSummary, GivenBy, PolicyInput } from './types';
+import type { ConsentScope, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PolicyInput } from './types';
 
 export const useBorrowers = () => useQuery({ queryKey: ['borrowers'], queryFn: () => dataSource.listBorrowers() });
 export const useBorrower = (id: string) => useQuery({ queryKey: ['borrowers', id], queryFn: () => dataSource.getBorrower(id) });
 // INSUFFICIENT_EVIDENCE is a 422: the QueryClient retry rule in Providers.tsx skips every 4xx.
 export const useForecast = (id: string) => useQuery({ queryKey: ['forecast', id], queryFn: () => dataSource.getForecast(id) });
 export const useAffordability = (id: string) => useQuery({ queryKey: ['affordability', id], queryFn: () => dataSource.getAffordability(id) });
+export const useSchedule = (id: string, terms: LoanTerms) =>
+  useQuery({ queryKey: ['schedule', id, terms], queryFn: () => dataSource.getSchedule(id, terms) });
 export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => dataSource.getPolicy() });
 export const useDeclarations = (id: string) => useQuery({ queryKey: ['declarations', id], queryFn: () => dataSource.listDeclarations(id) });
 export const useTransactions = (id: string) => useQuery({ queryKey: ['transactions', id], queryFn: () => dataSource.listTransactions(id) });
@@ -20,7 +22,7 @@ export function useSavePolicy() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: PolicyInput) => dataSource.putPolicy(input),
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['policy'] }), qc.invalidateQueries({ queryKey: ['affordability'] })]),
+    onSuccess: () => Promise.all(['policy', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 }
 
@@ -28,7 +30,7 @@ export function useCreateDeclaration(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: DeclarationInput) => dataSource.createDeclaration(id, input),
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['declarations', id] }), qc.invalidateQueries({ queryKey: ['affordability', id] })]),
+    onSuccess: () => Promise.all(['declarations', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, id] }))),
   });
 }
 
@@ -36,7 +38,7 @@ export function useRecategorise(borrowerId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { txId: string; category: string; note?: string }) => dataSource.recategorise(v.txId, v.category, v.note),
-    onSuccess: () => Promise.all(['transactions', 'evidence-map', 'forecast', 'affordability'].map((k) => qc.invalidateQueries({ queryKey: [k, borrowerId] }))),
+    onSuccess: () => Promise.all(['transactions', 'evidence-map', 'forecast', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, borrowerId] }))),
   });
 }
 
@@ -59,7 +61,7 @@ export function useUploadStatement(id: string) {
     try {
       const summary = await dataSource.uploadStatement(id, file, password);
       setData(summary);
-      await Promise.all(['forecast', 'affordability'].map((k) => qc.invalidateQueries({ queryKey: [k, id] })));
+      await Promise.all(['forecast', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, id] })));
       await qc.invalidateQueries({ queryKey: ['borrowers'] });
       return summary;
     } catch (e) {

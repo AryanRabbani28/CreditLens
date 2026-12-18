@@ -1,6 +1,6 @@
 import type {
   Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Declaration, DeclarationInput, DocumentSummary,
-  EvidenceMap, ForecastResponse, GivenBy, PolicyInput, PolicySettings, StatementPage, Transaction,
+  EvidenceMap, ForecastResponse, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
 import { mockSource } from './mock';
@@ -13,6 +13,7 @@ export interface DataSource {
   getBorrower(id: string): Promise<BorrowerSummary>;
   getForecast(id: string): Promise<ForecastResponse>;
   getAffordability(id: string): Promise<Affordability>;
+  getSchedule(id: string, terms: LoanTerms): Promise<ScheduleResult>;
   getPolicy(): Promise<PolicySettings>;
   putPolicy(input: PolicyInput): Promise<PolicySettings>;
   listDeclarations(id: string): Promise<Declaration[]>;
