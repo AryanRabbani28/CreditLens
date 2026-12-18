@@ -1,5 +1,5 @@
 import type {
-  Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Declaration, DeclarationInput, DocumentSummary,
+  Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
   EvidenceMap, ForecastResponse, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
@@ -14,6 +14,10 @@ export interface DataSource {
   getForecast(id: string): Promise<ForecastResponse>;
   getAffordability(id: string): Promise<Affordability>;
   getSchedule(id: string, terms: LoanTerms): Promise<ScheduleResult>;
+  /** The server computes the recommendation; decisions are append-only. */
+  createDecision(id: string, input: DecisionInput): Promise<Decision>;
+  /** Every decision, newest first. */
+  listDecisions(): Promise<Decision[]>;
   getPolicy(): Promise<PolicySettings>;
   putPolicy(input: PolicyInput): Promise<PolicySettings>;
   listDeclarations(id: string): Promise<Declaration[]>;

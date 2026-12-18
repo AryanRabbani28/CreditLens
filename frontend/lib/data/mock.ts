@@ -6,7 +6,7 @@ import { parseSummary } from '@/lib/mock';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import type {
-  Affordability, ConsentRecord, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, LoanTerms, PolicySettings,
+  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, LoanTerms, PolicySettings,
   ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction,
 } from './types';
 
@@ -167,6 +167,22 @@ function rinaSchedule({ principal, serviceCharge, tenorWeeks: n }: LoanTerms): S
   return { ...out, fitted, feasible, ...(feasible ? {} : { message: NO_SCHEDULE }) };
 }
 
+// ---- decisions: append-only, newest last; synthetic history so the override log isn't empty offline ----
+const REASON_CODES = ['EVIDENCE_INCOMPLETE', 'FIELD_VISIT_FINDING', 'POLICY_LIMIT', 'BORROWER_REQUEST', 'OTHER_OBLIGATIONS', 'OTHER'];
+const past = (id: string, at: string, borrowerId: string, principal: number, instalment: number, outcome: Decision['outcome'],
+  reason?: [string, string], final?: Decision['final']): Decision => ({
+  id, at: `${at}T11:00:00+06:00`, borrowerId, officer: 'Tania A.', loan: { principal, serviceCharge: principal * 0.12, tenorWeeks: 16 },
+  recommendation: { amount: principal, instalment, schedule: 'fitted' }, outcome, isOverride: outcome !== 'approve', policyVersion: 'default-1',
+  ...(final ? { final } : {}), ...(reason ? { reasonCode: reason[0], reasonText: reason[1] } : {}),
+});
+const decisions: Decision[] = [
+  past('s1', '2026-11-24', 'moriom', 18000, 1200, 'modify', ['BORROWER_REQUEST', 'Borrower asked for a shorter tenor with a smaller loan.'], { amount: 12000, instalment: 900, schedule: 'fitted' }),
+  past('s2', '2026-11-26', 'shahana', 25000, 1800, 'approve'),
+  past('s3', '2026-11-28', 'nasima', 15000, 1000, 'decline', ['EVIDENCE_INCOMPLETE', 'No upload for three weeks and no household declaration yet.']),
+  past('s4', '2026-12-01', 'jahanara', 28000, 2000, 'modify', ['OTHER_OBLIGATIONS', 'Field visit found a second informal loan repaid weekly.'], { amount: 20000, instalment: 1500, schedule: 'fitted' }),
+  past('s5', '2026-12-03', 'kulsum', 20000, 1400, 'modify', ['FIELD_VISIT_FINDING', 'Stall closes two weeks for the festival season.'], { amount: 20000, instalment: 1250, schedule: 'fitted' }),
+];
+
 const zone = (h: number) => (h <= 4 ? 'actionable' : h <= 12 ? 'higher_uncertainty' : 'illustrative');
 
 export const mockSource: DataSource = {
@@ -210,6 +226,34 @@ export const mockSource: DataSource = {
       throw new ApiError(422, 'INSUFFICIENT_EVIDENCE', INSUFFICIENT, { missing: ['Fewer than 8 weeks of records'] });
     }
     return rinaSchedule(terms);
+  },
+  async createDecision(id, input): Promise<Decision> {
+    requireBorrower(id);
+    const text = input.reasonText?.trim();
+    if (input.outcome !== 'approve' && (!input.reasonCode || !REASON_CODES.includes(input.reasonCode) || !text || text.length < 10 || text.length > 500)) {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Modify and Decline need a reason code and a reason of at least 10 characters.', {});
+    }
+    if ((input.outcome === 'modify') !== !!input.final) throw new ApiError(422, 'VALIDATION_ERROR', 'Final terms are given with Modify only.', {});
+    const schedule = await this.getSchedule(id, input.loan).catch((e) => {
+      if (e instanceof ApiError && e.code === 'INSUFFICIENT_EVIDENCE') return undefined;
+      throw e;
+    });
+    if (!schedule && input.outcome === 'approve') {
+      throw new ApiError(422, 'INSUFFICIENT_EVIDENCE', INSUFFICIENT, { missing: ['Fewer than 8 weeks of records'] });
+    }
+    const moved = schedule?.fitted?.weeks.some((w, i) => w.instalment !== schedule.rigid.weeks[i].instalment);
+    const d: Decision = {
+      id: `m${decisions.length + 1}`, borrowerId: id, at: new Date().toISOString(), officer: input.officer.trim(), loan: { ...input.loan },
+      outcome: input.outcome, isOverride: input.outcome !== 'approve', policyVersion: policy.version,
+      ...(schedule ? { recommendation: { amount: input.loan.principal, instalment: rinaAffordability().recommendedMaxInstalment!.value, schedule: moved ? 'fitted' : 'rigid' } } : {}),
+      ...(input.final ? { final: input.final } : {}),
+      ...(input.outcome !== 'approve' ? { reasonCode: input.reasonCode, reasonText: text } : {}),
+    };
+    decisions.push(d);
+    return d;
+  },
+  async listDecisions() {
+    return [...decisions].reverse();
   },
   async getPolicy() {
     return policy;

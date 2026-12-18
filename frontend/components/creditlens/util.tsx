@@ -66,14 +66,19 @@ export const maskPhone = (s: string) => {
   return d.length < 6 ? '•'.repeat(d.length) : d.slice(0, 3) + '*'.repeat(d.length - 5) + d.slice(-2);
 };
 export const maskId = (s: string) => '••••' + s.replace(/[^A-Za-z0-9]/g, '').slice(-4);
-export const maskText = (s: string) =>
-  s
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Phones and account/transaction IDs; plus each word of `names` (e.g. the borrower's name typed into a note). */
+export const maskText = (s: string, names: string[] = []) => {
+  const words = [...new Set(names.flatMap((n) => n.split(/\s+/)).filter((w) => w.length > 1))];
+  const out = s
     .replace(/(?:\+?88)?01\d{9}/g, (m) => maskPhone(m))
     .replace(/\b(TrxID|AC|ID)([\s:#-]*)([A-Z0-9]{6,})/gi, (_m, k, sep, id) => k + sep + maskId(id));
+  return words.length ? out.replace(new RegExp(`\\b(${words.map(escapeRe).join('|')})\\b`, 'gi'), (w) => maskName(w)) : out;
+};
 
 export type MaskKind = 'name' | 'phone' | 'id' | 'text';
-export const mask = (value: string, kind: MaskKind) =>
-  kind === 'name' ? maskName(value) : kind === 'phone' ? maskPhone(value) : kind === 'id' ? maskId(value) : maskText(value);
+export const mask = (value: string, kind: MaskKind, names?: string[]) =>
+  kind === 'name' ? maskName(value) : kind === 'phone' ? maskPhone(value) : kind === 'id' ? maskId(value) : maskText(value, names);
 
 // ---------- privacy mode ----------
 type PrivacyState = { enabled: boolean; setEnabled: (v: boolean) => void };
@@ -104,15 +109,17 @@ export interface MaskedProps {
   kind?: MaskKind;
   /** Force masking regardless of context (printable views, public Passport). */
   force?: boolean;
+  /** kind="text" only: names to hide inside the text as well. */
+  names?: string[];
   className?: string;
 }
 /** Renders `value`, masked when privacy mode is on. */
-export function Masked({ value, kind = 'name', force, className }: MaskedProps) {
+export function Masked({ value, kind = 'name', force, names, className }: MaskedProps) {
   const { enabled } = usePrivacy();
   const on = force ?? enabled;
   return (
     <span className={cx('cl-masked', on && 'is-on', kind === 'id' && 'cl-mono', className)} title={on ? 'Hidden by privacy mode' : undefined}>
-      {on ? mask(value, kind) : value}
+      {on ? mask(value, kind, names) : value}
     </span>
   );
 }

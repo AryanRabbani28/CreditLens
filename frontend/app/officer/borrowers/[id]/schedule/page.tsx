@@ -8,12 +8,10 @@ import { GroupedList } from '@/components/creditlens/data';
 import { ScheduleCompare } from '@/components/creditlens/charts';
 import { Banner } from '@/components/creditlens/feedback';
 import { Card } from '@/components/creditlens/screens/shared';
+import { useDemo } from '@/components/app/Providers';
 import { useSchedule } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
 import type { LoanTerms, ScheduleOption } from '@/lib/data/types';
-
-// The loan the demo walks through; the officer can change it.
-const DEMO_LOAN: LoanTerms = { principal: 20000, serviceCharge: 2400, tenorWeeks: 16 };
 
 const sameTotals = (a: ScheduleOption, b: ScheduleOption) =>
   (['principal', 'serviceCharge', 'totalRepayment', 'maturity'] as const).every((k) => a.totals[k] === b.totals[k]);
@@ -44,7 +42,7 @@ export default function Schedule() {
   const { id } = useParams<{ id: string }>();
   const lang = useLang();
   const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
-  const [terms, setTerms] = React.useState<LoanTerms>(DEMO_LOAN);
+  const { loan: terms, setLoan: setTerms } = useDemo();
   const [show, setShow] = React.useState<'both' | 'rigid' | 'fitted'>('both');
   const q = useSchedule(id, terms);
   const s = q.data;

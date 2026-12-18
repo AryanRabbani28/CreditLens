@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataSource } from './source';
-import type { ConsentScope, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PolicyInput } from './types';
+import type { ConsentScope, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PolicyInput } from './types';
 
 export const useBorrowers = () => useQuery({ queryKey: ['borrowers'], queryFn: () => dataSource.listBorrowers() });
 export const useBorrower = (id: string) => useQuery({ queryKey: ['borrowers', id], queryFn: () => dataSource.getBorrower(id) });
@@ -11,6 +11,7 @@ export const useForecast = (id: string) => useQuery({ queryKey: ['forecast', id]
 export const useAffordability = (id: string) => useQuery({ queryKey: ['affordability', id], queryFn: () => dataSource.getAffordability(id) });
 export const useSchedule = (id: string, terms: LoanTerms) =>
   useQuery({ queryKey: ['schedule', id, terms], queryFn: () => dataSource.getSchedule(id, terms) });
+export const useDecisions = () => useQuery({ queryKey: ['decisions'], queryFn: () => dataSource.listDecisions() });
 export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => dataSource.getPolicy() });
 export const useDeclarations = (id: string) => useQuery({ queryKey: ['declarations', id], queryFn: () => dataSource.listDeclarations(id) });
 export const useTransactions = (id: string) => useQuery({ queryKey: ['transactions', id], queryFn: () => dataSource.listTransactions(id) });
@@ -23,6 +24,14 @@ export function useSavePolicy() {
   return useMutation({
     mutationFn: (input: PolicyInput) => dataSource.putPolicy(input),
     onSuccess: () => Promise.all(['policy', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  });
+}
+
+export function useCreateDecision(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: DecisionInput) => dataSource.createDecision(id, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['decisions'] }),
   });
 }
 

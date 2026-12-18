@@ -218,6 +218,32 @@ export const ScheduleResultSchema = z.looseObject({
 export type ScheduleResult = z.infer<typeof ScheduleResultSchema>;
 export interface LoanTerms { principal: number; serviceCharge: number; tenorWeeks: number }
 
+export const OutcomeSchema = z.enum(['approve', 'modify', 'decline']);
+export type Outcome = z.infer<typeof OutcomeSchema>;
+const DecisionTermsSchema = z.looseObject({ amount: z.number(), instalment: z.number(), schedule: z.enum(['rigid', 'fitted']) });
+export type DecisionTerms = z.infer<typeof DecisionTermsSchema>;
+
+export const DecisionSchema = z.looseObject({
+  id: z.string(),
+  borrowerId: z.string(),
+  at: z.string(),
+  officer: z.string(),
+  loan: z.looseObject({ principal: z.number(), serviceCharge: z.number(), tenorWeeks: z.number() }),
+  recommendation: DecisionTermsSchema.optional(), // computed by the server; absent when evidence was insufficient
+  outcome: OutcomeSchema,
+  final: DecisionTermsSchema.optional(), // modify only
+  reasonCode: z.string().optional(),
+  reasonText: z.string().optional(),
+  isOverride: z.boolean(),
+  policyVersion: z.string(),
+});
+export type Decision = z.infer<typeof DecisionSchema>;
+export interface DecisionInput {
+  loan: LoanTerms; outcome: Outcome; officer: string;
+  final?: { amount: number; instalment: number; schedule: 'rigid' | 'fitted' };
+  reasonCode?: string; reasonText?: string;
+}
+
 export const PolicySettingsSchema = z.looseObject({
   version: z.string(),
   createdAt: z.string().nullable(),

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import {
-  AffordabilitySchema, BorrowerSummarySchema, ConsentRecordSchema, DeclarationSchema, DocumentSummarySchema,
+  AffordabilitySchema, BorrowerSummarySchema, ConsentRecordSchema, DecisionSchema, DeclarationSchema, DocumentSummarySchema,
   EvidenceMapSchema, ForecastResponseSchema, PolicySettingsSchema, ScheduleResultSchema, StatementPageSchema, TransactionSchema,
 } from './types';
 
@@ -59,6 +59,8 @@ export const httpSource: DataSource = {
     const q = new URLSearchParams({ principal: String(principal), serviceCharge: String(serviceCharge), tenorWeeks: String(tenorWeeks) });
     return request(`${b(id)}/schedule?${q}`, ScheduleResultSchema);
   },
+  createDecision: (id, input) => request(`${b(id)}/decisions`, DecisionSchema, { method: 'POST', body: input }),
+  listDecisions: () => request('/decisions/overrides', z.array(DecisionSchema)),
   getPolicy: () => request('/policy', PolicySettingsSchema),
   putPolicy: (input) => request('/policy', PolicySettingsSchema, { method: 'PUT', body: input }),
   listDeclarations: (id) => request(`${b(id)}/declarations`, z.array(DeclarationSchema)),
