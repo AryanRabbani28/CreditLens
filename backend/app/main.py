@@ -15,6 +15,7 @@ from app.errors import ApiError
 from app.models import Base
 from app.routers import (
     alerts,
+    ask,
     assessment,
     borrowers,
     consents,
@@ -43,6 +44,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="CreditLens API", lifespan=lifespan)
 app.include_router(borrowers.router)
 app.include_router(alerts.router)
+app.include_router(ask.router)
 app.include_router(consents.router)
 app.include_router(documents.router)
 app.include_router(declarations.router)

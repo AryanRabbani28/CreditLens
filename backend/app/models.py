@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     LargeBinary,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -303,3 +304,15 @@ class PassportView(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     share_id: Mapped[str] = mapped_column(ForeignKey("passport_shares.id"))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AskAnswerRow(Base):
+    # A verified or declined Ask CreditLens answer, served (source "saved") only when the live Gemini call fails.
+    # Holds figures and fixed text only; the question is never stored.
+    __tablename__ = "ask_answers"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    borrower_id: Mapped[str] = mapped_column(ForeignKey("borrowers.id"))
+    cache_key: Mapped[str] = mapped_column(index=True)
+    answer_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -80,7 +80,7 @@ uvicorn app.main:app --reload   # http://localhost:8000/docs
 pytest
 ```
 
-The backend reads `DATABASE_URL` and `ALLOWED_ORIGINS` (comma-separated CORS origins) from the environment. Set `DEMO_CONTROLS=1` only on the demo deployment: it turns on `POST /demo/replay-week` and `POST /demo/reset`, and reset deletes every row before loading the synthetic seed again.
+The backend reads `DATABASE_URL` and `ALLOWED_ORIGINS` (comma-separated CORS origins) from the environment. Ask CreditLens needs `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`); without a key it answers `AI_UNAVAILABLE` and the rest of the app works as before. Set `DEMO_CONTROLS=1` only on the demo deployment: it turns on `POST /demo/replay-week` and `POST /demo/reset`, and reset deletes every row before loading the synthetic seed again.
 
 Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to regenerate `app/tokens.css`.
 
@@ -91,6 +91,7 @@ Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to 
 | Tool | Used for |
 |---|---|
 | Claude (Anthropic), via Claude Code | Design system, frontend specification, README and mockup code; scripting the pitch video's screen recordings, text cards and edit |
+| Google Gemini (`gemini-3.5-flash-lite`), via the Gemini API | In the product: Ask CreditLens (see Outside APIs below). Answers are labelled "AI-written" in the UI |
 | Chatterbox (Resemble AI, MIT) | Pitch video narration: an AI voice cloned from the presenter's own voice, labelled on screen as "AI voice (cloned narrator)" |
 
 ### AI-generated media
@@ -150,7 +151,9 @@ All on free tiers, Singapore region where a region is chosen.
 
 ### Outside APIs
 
-None. The Round 1 mockup makes no external API calls.
+| API | Used for | What is sent |
+|---|---|---|
+| Google Gemini API (`gemini-3.5-flash-lite` by default, set by `GEMINI_MODEL`) | Ask CreditLens on the Schedule screen: Gemini reads the officer's question, chooses which CreditLens engine tool to run (assessment, loan terms, alerts), and words an answer from the facts our engine returns. Our code builds every figure and checks every sentence before it is shown; Gemini never calculates a number or recommends a decision. | The officer's question with the borrower's name, phone numbers and account numbers masked, and the computed facts (labels, amounts, dates). No statement rows. The key is a server environment variable (`GEMINI_API_KEY`), never in the repository. All borrowers in the demo are synthetic. |
 
 ## License
 

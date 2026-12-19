@@ -15,7 +15,7 @@ from app.engine.evidence import (
     weekly_series,
 )
 from app.engine.forecast import MIN_HISTORY_WEEKS, MODEL_ID, MODEL_VERSION, forecast
-from app.engine.schedule import fit_schedule
+from app.engine.schedule import NO_SCHEDULE, fit_schedule
 from app.errors import ApiError
 from app.models import Borrower, Consent, Document, Transaction, TransactionCorrection
 from app.models import Declaration as DeclarationRow
@@ -153,7 +153,6 @@ def get_affordability(borrower_id: str, db: Db):
 
 
 Taka = Annotated[Decimal, Query(decimal_places=2, max_digits=12)]
-NO_SCHEDULE = "No schedule within lender limits avoids pressure weeks. Consider reviewing loan size or tenor."
 
 
 def _option(o: dict) -> dict:

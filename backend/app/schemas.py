@@ -1,7 +1,8 @@
 import datetime
-from typing import Any, Literal
+from decimal import Decimal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_serializer
 from pydantic.alias_generators import to_camel
 
 
@@ -485,3 +486,56 @@ class PublicPassportOut(CamelModel):
     expires_at: datetime.datetime
     as_of: datetime.date | None  # newest statement row
     figures: list[PassportFigure]
+
+
+Taka2 = Annotated[Decimal, Field(decimal_places=2, max_digits=12)]  # taka with at most 2 decimals, like the schedule endpoint
+
+
+class AskLoan(CamelModel):
+    principal: Annotated[Taka2, Field(gt=0)]
+    service_charge: Annotated[Taka2, Field(ge=0)]
+    tenor_weeks: Annotated[int, Field(ge=1)]
+
+
+class AskRequest(CamelModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    lang: Literal["en", "bn"]
+    loan: AskLoan
+
+
+class AskFact(CamelModel):
+    id: str  # "f0" is the loan under assessment
+    text: ReasonOut  # built by our code from engine output, never by the LLM
+
+
+class AskToolCall(CamelModel):
+    name: Literal["get_assessment", "try_loan_terms", "get_alerts"]
+    label: ReasonOut
+    fact_ids: list[str]
+
+
+class AskSentence(CamelModel):
+    text: str
+    fact_ids: list[str]
+
+
+class AskChecks(CamelModel):
+    sentences: int
+    verified: int
+
+
+class AskAnswer(CamelModel):
+    status: Literal["verified", "unverified", "declined"]
+    reason: Literal["UNCITED_SENTENCE", "UNKNOWN_FACT", "UNKNOWN_NUMBER", "NUMBER_WORD", "BANNED_PHRASE",
+                    "WRONG_LANGUAGE", "NO_ANSWER"] | None = None
+    decline_reason: Literal["decision", "out_of_scope"] | None = None
+    source: Literal["live", "saved"]
+    lang: Literal["en", "bn"]
+    sentences: list[AskSentence]
+    facts: list[AskFact]
+    tool_calls: list[AskToolCall]
+    checks: AskChecks
+    model: str
+    latency_ms: int
+    tokens: int | None
+    answered_at: datetime.datetime

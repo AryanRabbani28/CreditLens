@@ -8,6 +8,8 @@ never change. The loan officer decides.
 
 from datetime import date, timedelta
 
+NO_SCHEDULE = "No schedule within lender limits avoids pressure weeks. Consider reviewing loan size or tenor."
+
 
 def _give(x, room, left):
     """Add up to room[i] to x[i], largest room first (ties: lower index), until `left` is spent."""

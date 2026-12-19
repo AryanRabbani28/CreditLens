@@ -52,13 +52,17 @@ def pressure_alert(db: Session, borrower_id: str, today: date, txs: list[dict]) 
     return pressure_weeks(plan, weekly_capacity(out, series, HORIZONS), today, capacity_refs(series, txs))
 
 
-@router.get("/borrowers/{borrower_id}/alerts", response_model=list[AlertOut], response_model_by_alias=True,
-            response_model_exclude_none=True)
-def get_alerts(borrower_id: str, db: Db, today: Today):
+def compute_alerts(db: Session, borrower_id: str, today: date) -> list[dict]:
     txs, withdrawn = load_transactions(db, borrower_id)
     if withdrawn:
         raise ApiError(403, "CONSENT_WITHDRAWN", "Statement consent was withdrawn.")
-    found = [a for a in (pressure_alert(db, borrower_id, today, txs), stale_records(txs, today)) if a]
+    return [a for a in (pressure_alert(db, borrower_id, today, txs), stale_records(txs, today)) if a]
+
+
+@router.get("/borrowers/{borrower_id}/alerts", response_model=list[AlertOut], response_model_by_alias=True,
+            response_model_exclude_none=True)
+def get_alerts(borrower_id: str, db: Db, today: Today):
+    found = compute_alerts(db, borrower_id, today)
     return [AlertOut(id=f"{a['type']}:{a['triggered_at']}", **{k: v for k, v in a.items() if k not in ("weeks", "age_days")},
                      weeks=[{"week_start": w["week_start"], "instalment": taka(w["instalment"]),
                              "capacity_p25": taka(w["capacity_p25"])} for w in a.get("weeks", [])] or None)
