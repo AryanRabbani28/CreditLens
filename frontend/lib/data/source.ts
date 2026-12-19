@@ -1,5 +1,5 @@
 import type {
-  Affordability, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
+  Affordability, AskAnswer, AskRequest, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
   EvidenceMap, ForecastResponse, Ledger, ModelCard, PassportExpiry, PassportField, PassportShare, PassportShareCreated, PublicPassport, ReconAction, Reconciliation, Alert, WeekReplay, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
@@ -52,6 +52,8 @@ export interface DataSource {
   revokeShare(shareId: string): Promise<PassportShare>;
   /** Records a view. PASSPORT_NOT_FOUND 404, PASSPORT_REVOKED or PASSPORT_EXPIRED 410, CONSENT_WITHDRAWN 403. */
   viewPassport(token: string): Promise<PublicPassport>;
+  /** Calls Gemini live; serves a stored answer (`source: 'saved'`) only when the live call fails. AI_UNAVAILABLE 503 when neither works. */
+  ask(id: string, req: AskRequest): Promise<AskAnswer>;
   /** Image for <img src>. `masked: false` is the raw page and must never be used in privacy mode. undefined = draw the synthetic page. */
   pageImageUrl(page: StatementPage, masked: boolean): string | undefined;
 }

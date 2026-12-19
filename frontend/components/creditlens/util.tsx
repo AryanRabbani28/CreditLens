@@ -69,18 +69,20 @@ export const weekOf =(iso: string, lang: Lang = 'en') =>
 // ---------- masking (one utility, used everywhere; never ad-hoc) ----------
 export const maskName = (s: string) =>
   s.split(/(\s+)/).map((w) => (/^\s+$/.test(w) || !w ? w : w[0] + '*'.repeat(Math.max(w.length - 1, 1)))).join('');
+const toLatin = (s: string) => s.replace(/[০-৯]/g, (c) => String(c.charCodeAt(0) - 0x09e6));
 export const maskPhone = (s: string) => {
-  const d = s.replace(/\D/g, '');
+  const d = toLatin(s).replace(/\D/g, '');
   return d.length < 6 ? '•'.repeat(d.length) : d.slice(0, 3) + '*'.repeat(d.length - 5) + d.slice(-2);
 };
 export const maskId = (s: string) => '••••' + s.replace(/[^A-Za-z0-9]/g, '').slice(-4);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Phones and account/transaction IDs; plus each word of `names` (e.g. the borrower's name typed into a note). */
+/** Phones (separators and Bangla digits allowed), 10+ digit account numbers (also in groups) and transaction IDs; plus each word of `names` (e.g. the borrower's name typed into a note). */
 export const maskText = (s: string, names: string[] = []) => {
   const words = [...new Set(names.flatMap((n) => n.split(/\s+/)).filter((w) => w.length > 1))];
   const out = s
-    .replace(/(?:\+?88)?01\d{9}/g, (m) => maskPhone(m))
-    .replace(/\b(TrxID|AC|ID)([\s:#-]*)([A-Z0-9]{6,})/gi, (_m, k, sep, id) => k + sep + maskId(id));
+    .replace(/(?<![0-9০-৯])(?:\+?88[ -]?)?[0০][ -]?[1১][3-9৩-৯](?:[ -]?[0-9০-৯]){8}(?![0-9০-৯])/g, (m) => maskPhone(m))
+    .replace(/\b(TrxID|AC|ID)([\s:#-]*)([A-Z0-9]{6,})/gi, (_m, k, sep, id) => k + sep + maskId(id))
+    .replace(/(?<![0-9০-৯])[0-9০-৯]{3,}(?:[ -][0-9০-৯]{3,})*(?![0-9০-৯])/g, (m) => (toLatin(m).replace(/\D/g, '').length >= 10 ? maskId(toLatin(m)) : m));
   return words.length ? out.replace(new RegExp(`\\b(${words.map(escapeRe).join('|')})\\b`, 'gi'), (w) => maskName(w)) : out;
 };
 

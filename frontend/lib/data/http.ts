@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ApiError } from './errors';
 import type { DataSource } from './source';
 import {
-  AffordabilitySchema, BorrowerSummarySchema, ConsentRecordSchema, DecisionSchema, DeclarationSchema, DocumentSummarySchema,
+  AffordabilitySchema, AskAnswerSchema, BorrowerSummarySchema, ConsentRecordSchema, DecisionSchema, DeclarationSchema, DocumentSummarySchema,
   EvidenceMapSchema, ForecastResponseSchema, LedgerSchema, ModelCardSchema, PassportShareCreatedSchema, PassportShareSchema, PublicPassportSchema, ReconciliationSchema, AlertSchema, WeekReplaySchema, DemoResetSchema, PolicySettingsSchema, ScheduleResultSchema, StatementPageSchema, TransactionSchema,
 } from './types';
 
@@ -88,6 +88,7 @@ export const httpSource: DataSource = {
   listShares: (id) => request(`${b(id)}/passport/shares`, z.array(PassportShareSchema)),
   createShare: (id, fields, expiresIn) => request(`${b(id)}/passport/shares`, PassportShareCreatedSchema, { method: 'POST', body: { fields, expiresIn } }),
   revokeShare: (shareId) => request(`/passport/shares/${encodeURIComponent(shareId)}`, PassportShareSchema, { method: 'DELETE' }),
+  ask: (id, req) => request(`${b(id)}/ask`, AskAnswerSchema, { method: 'POST', body: req }),
   // POST, not GET /p/{token}: the token stays out of URLs and server access logs
   viewPassport: (token) => request('/p/view', PublicPassportSchema, { method: 'POST', body: { token } }),
   pageImageUrl: (page, masked) => BASE + page.imageUrl + (masked ? '' : '?masked=false'),

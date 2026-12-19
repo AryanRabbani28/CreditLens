@@ -307,6 +307,26 @@ export const ScheduleResultSchema = z.looseObject({
 export type ScheduleResult = z.infer<typeof ScheduleResultSchema>;
 export interface LoanTerms { principal: number; serviceCharge: number; tenorWeeks: number }
 
+// ---- Ask CreditLens ----
+const BilingualSchema = z.looseObject({ en: z.string(), bn: z.string() });
+export interface AskRequest { question: string; lang: 'en' | 'bn'; loan: LoanTerms }
+export const AskAnswerSchema = z.looseObject({
+  status: z.enum(['verified', 'unverified', 'declined']),
+  reason: z.enum(['UNCITED_SENTENCE', 'UNKNOWN_FACT', 'UNKNOWN_NUMBER', 'NUMBER_WORD', 'BANNED_PHRASE', 'WRONG_LANGUAGE', 'NO_ANSWER']).optional(),
+  declineReason: z.enum(['decision', 'out_of_scope']).optional(),
+  source: z.enum(['live', 'saved']),
+  lang: z.enum(['en', 'bn']),
+  sentences: z.array(z.looseObject({ text: z.string(), factIds: z.array(z.string()) })),
+  facts: z.array(z.looseObject({ id: z.string(), text: BilingualSchema })),
+  toolCalls: z.array(z.looseObject({ name: z.enum(['get_assessment', 'try_loan_terms', 'get_alerts']), label: BilingualSchema, factIds: z.array(z.string()) })),
+  checks: z.looseObject({ sentences: z.number(), verified: z.number() }),
+  model: z.string(),
+  latencyMs: z.number(),
+  tokens: z.number().nullable(),
+  answeredAt: z.string(),
+});
+export type AskAnswer = z.infer<typeof AskAnswerSchema>;
+
 export const OutcomeSchema = z.enum(['approve', 'modify', 'decline']);
 export type Outcome = z.infer<typeof OutcomeSchema>;
 const DecisionTermsSchema = z.looseObject({ amount: z.number(), instalment: z.number(), schedule: z.enum(['rigid', 'fitted']) });

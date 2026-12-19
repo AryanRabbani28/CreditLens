@@ -546,3 +546,32 @@ button { font: inherit; color: inherit; }
 .cl-demo { padding: var(--space-5); display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .cl-demo--col { flex-direction: column; align-items: stretch; }
 .cl-demo--bg { background: var(--bg); }
+
+/* ---------- Ask CreditLens ---------- */
+.cl-ask { display: grid; gap: var(--space-4); }
+.cl-ask__suggest { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cl-ask__chip { min-height: 44px; max-width: 100%; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--surface-tint); color: var(--brand-strong); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-standard); }
+.cl-ask__chip:hover:not(:disabled) { background: var(--fill); }
+.cl-ask__chip:disabled { opacity: 0.45; cursor: default; }
+.cl-ask__form { display: grid; gap: var(--space-3); justify-items: start; }
+.cl-ask__form .cl-field { width: 100%; }
+.cl-ask__box { height: auto; align-items: stretch; }
+.cl-ask__box textarea { flex: 1; min-width: 0; min-height: 64px; padding: var(--space-3); border: 0; background: none; resize: vertical; font: inherit; font-size: 15px; color: var(--ink); outline: none; }
+.cl-ask__hint { display: flex; justify-content: space-between; gap: var(--space-3); }
+.cl-ask__pending { margin: 0; font-size: 14px; font-weight: 600; color: var(--brand-strong); }
+.cl-ask__answer { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-inset); min-width: 0; }
+.cl-ask__question { margin: 0; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.cl-ask__proof { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: 13px; }
+.cl-ask__label { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--info-tint); color: var(--info); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cl-ask__steps, .cl-ask__facts { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); font-size: 14px; }
+.cl-ask__steps .is-ok { color: var(--positive); font-weight: 600; }
+.cl-ask__fixed { margin: 0; }
+.cl-ask__sentences { margin: 0; font-size: 15px; line-height: 24px; color: var(--ink); }
+.cl-ask__sentence { margin-right: var(--space-2); }
+.cl-ask__say { display: inline; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted 1.5px; text-decoration-color: var(--control-border); text-underline-offset: 4px; }
+.cl-ask__say[aria-pressed="true"] { background: var(--highlight-fill); text-decoration-style: solid; }
+.cl-ask__mark { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.cl-ask__facts li { padding: 2px var(--space-2); border-radius: var(--radius-sm); }
+.cl-ask__facts li.is-cited { background: var(--highlight-fill); outline: 2px solid var(--brand); outline-offset: -2px; font-weight: 600; color: var(--ink); }
+.cl-ask__facts li > svg { vertical-align: -2px; margin-right: 4px; }
+@media (max-width: 480px) { .cl-ask__form .cl-btn { width: 100%; } }

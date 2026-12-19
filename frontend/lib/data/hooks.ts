@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataSource } from './source';
-import type { ConsentScope, ReconAction, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PassportExpiry, PassportField, PolicyInput } from './types';
+import type { AskRequest, ConsentScope, ReconAction, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PassportExpiry, PassportField, PolicyInput } from './types';
 
 export const useBorrowers = () => useQuery({ queryKey: ['borrowers'], queryFn: () => dataSource.listBorrowers() });
 export const useBorrower = (id: string) => useQuery({ queryKey: ['borrowers', id], queryFn: () => dataSource.getBorrower(id) });
@@ -65,6 +65,9 @@ export function useRecategorise(borrowerId: string) {
     onSuccess: () => Promise.all(['transactions', 'evidence-map', 'forecast', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, borrowerId] }))),
   });
 }
+
+/** The latest answer is `data`; there is no history and nothing to invalidate. */
+export const useAsk = (id: string) => useMutation({ mutationFn: (req: AskRequest) => dataSource.ask(id, req) });
 
 export const useGiveConsent = (id: string) =>
   useMutation({ mutationFn: (v: { scope: ConsentScope; givenBy: GivenBy }) => dataSource.giveConsent(id, v.scope, v.givenBy) });

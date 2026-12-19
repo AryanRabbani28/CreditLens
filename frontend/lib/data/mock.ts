@@ -7,7 +7,8 @@ import { ApiError } from './errors';
 import type { DataSource } from './source';
 // ponytail: saved GET /model-card response for the measured synthetic run; re-save it if backend/eval/results.json changes
 import modelCardFixture from './model-card.json';
-import { ModelCardSchema } from './types';
+import askAnswers from './ask-answers.json';
+import { AskAnswerSchema, ModelCardSchema } from './types';
 import type {
   Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, Alert, PassportExpiry, PassportField, PassportShare, PolicySettings, PublicPassport,
   ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction, WeekReplay,
@@ -503,6 +504,13 @@ export const mockSource: DataSource = {
     if (s?.status === 'expired') throw new ApiError(410, 'PASSPORT_EXPIRED', 'This link has expired. Ask the borrower for a new one.');
     if (shares[0]) { shares[0].views += 1; shares[0].accessLog.unshift({ at: new Date().toISOString() }); }
     return mockPassport(s?.fields ?? ['income', 'lean', 'obligations', 'history'], s);
+  },
+  async ask(_id, req) {
+    // ponytail: saved Gemini output for the suggested questions; the mock cannot make a live call, so anything else is unavailable
+    const hit = askAnswers.find((a) => a.question === req.question.trim() && a.lang === req.lang);
+    if (!hit) throw new ApiError(503, 'AI_UNAVAILABLE', 'Live answers need the backend. Suggested questions show saved answers.');
+    await wait(400);
+    return { ...AskAnswerSchema.parse(hit.answer), source: 'saved' };
   },
   pageImageUrl: () => undefined, // the viewer draws the synthetic page
 };

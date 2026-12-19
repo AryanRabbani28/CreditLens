@@ -7,6 +7,7 @@ import { Button, SegmentedControl, TextField } from '@/components/creditlens/cor
 import { GroupedList } from '@/components/creditlens/data';
 import { ScheduleCompare } from '@/components/creditlens/charts';
 import { Banner } from '@/components/creditlens/feedback';
+import { AskPanel } from '@/components/creditlens/ask';
 import { Card } from '@/components/creditlens/screens/shared';
 import { useDemo } from '@/components/app/Providers';
 import { useSchedule } from '@/lib/data/hooks';
@@ -135,6 +136,10 @@ export default function Schedule() {
         actions={s?.fitted && <SegmentedControl size="sm" label={t('Schedules shown', 'দেখানো সূচি')} value={show} onChange={setShow}
           options={[{ value: 'both', label: t('Both', 'দুটোই') }, { value: 'rigid', label: t('Rigid', 'সমান কিস্তি') }, { value: 'fitted', label: t('Fitted', 'মানানসই') }]} />}>
         {body()}
+      </Card>
+      <Card title={t('Ask CreditLens', 'CreditLens-কে জিজ্ঞাসা করুন')}
+        subtitle={t('Gemini runs the CreditLens engine; every number is checked against its facts.', 'Gemini CreditLens ইঞ্জিন চালায়; প্রতিটি সংখ্যা ইঞ্জিনের তথ্যের সাথে মিলিয়ে দেখা হয়।')}>
+        <AskPanel borrowerId={id} loan={terms} />
       </Card>
       {s && (
         <GroupedList sections={[{ id: 'c', header: t('Lender limits applied', 'প্রয়োগকৃত ঋণদাতার সীমা'),
