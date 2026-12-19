@@ -123,7 +123,7 @@ export const LedgerEntrySchema = z.looseObject({
   note: z.string().nullable(),
   marker: z.object({ x: z.number(), y: z.number() }), // 0-1 of the photo
   provenance: z.literal('declared'), // a photo shows what was written, not that it is true
-  // what the digit model read, when the officer used it; `amount` is what the officer confirmed
+  // what the model read, when the officer used it; `amount` is what the officer confirmed
   reading: z.object({ text: z.string(), confidence: z.number(), model: z.string() }).nullish(),
 });
 export type LedgerEntry = z.infer<typeof LedgerEntrySchema>;
@@ -450,6 +450,22 @@ export const ModelCardSchema = z.looseObject({
     rule: z.enum(['p25', 'recent_median']), horizon: BucketSchema,
     recall: z.number().nullable(), precision: z.number().nullable(), pressureWeeks: z.number(), flaggedWeeks: z.number(),
   })),
+  /** Halkhata reader: dataset test scores and a small team-written photo test. null = no reader model installed. */
+  ledgerReader: z.looseObject({
+    evaluatedAt: z.string().nullable(), // photo test date; null = not measured
+    pages: z.number(),
+    amounts: z.number(),
+    readers: z.array(z.looseObject({
+      model: z.enum(['bangla_amounts', 'bangla_digits']),
+      inUse: z.boolean(),
+      /** What `test` counts: whole synthetic amounts or single digits read exactly, by writers the model never saw. */
+      testUnit: z.enum(['amount', 'digit']),
+      test: z.number(),
+      realExact: z.number().nullable(),
+      realConfident: z.number().nullable(), // readings at confidence >= 0.75
+      realConfidentRight: z.number().nullable(),
+    })),
+  }).nullish(),
 });
 export type ModelCard = z.infer<typeof ModelCardSchema>;
 

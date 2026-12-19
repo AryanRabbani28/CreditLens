@@ -117,5 +117,30 @@
       "pressureWeeks": 3333168,
       "flaggedWeeks": 3681421
     }
-  ]
+  ],
+  "ledgerReader": {
+    "evaluatedAt": "2026-12-20",
+    "pages": 3,
+    "amounts": 27,
+    "readers": [
+      {
+        "model": "bangla_amounts",
+        "inUse": true,
+        "testUnit": "amount",
+        "test": 0.9367,
+        "realExact": 23,
+        "realConfident": 21,
+        "realConfidentRight": 20
+      },
+      {
+        "model": "bangla_digits",
+        "inUse": false,
+        "testUnit": "digit",
+        "test": 0.9817,
+        "realExact": 16,
+        "realConfident": 17,
+        "realConfidentRight": 15
+      }
+    ]
+  }
 }

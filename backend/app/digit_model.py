@@ -62,5 +62,5 @@ def get_reader() -> Reader:
     """FastAPI dependency. Tests override it with a fake classifier."""
     reader = _load()
     if reader is None:
-        raise ApiError(503, "MODEL_UNAVAILABLE", "The ledger digit reader is not available on this server.")
+        raise ApiError(503, "MODEL_UNAVAILABLE", "The ledger amount reader is not available on this server.")
     return reader

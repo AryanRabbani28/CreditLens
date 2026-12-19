@@ -67,3 +67,42 @@ def test_the_saved_results_file_serves(monkeypatch):
     mock = model_card.RESULTS.parents[2] / "frontend" / "lib" / "data" / "model-card.json"
     if mock.exists():  # the offline demo shows the same measured numbers
         assert json.loads(mock.read_text(encoding="utf-8")) == card
+
+
+def reader_files(folder, real=True, amounts=True):
+    (folder / "bangla_digits.json").write_text(json.dumps({"test_accuracy": 0.9817}), encoding="utf-8")
+    if amounts:
+        (folder / "bangla_amounts.json").write_text(json.dumps({"test_exact": 0.9367}), encoding="utf-8")
+    if real:
+        (folder / "halkhata_real_test.json").write_text(json.dumps({
+            "evaluated_at": "2026-12-20", "pages": 3, "amounts": 27,
+            "readers": [{"model": "bangla_digits", "exact": 16, "confident": 17, "confident_right": 15},
+                        {"model": "bangla_amounts", "exact": 23, "confident": 21, "confident_right": 20}]}), encoding="utf-8")
+
+
+def test_ledger_reader_results_on_the_card(tmp_path, monkeypatch):
+    reader_files(tmp_path)
+    monkeypatch.setattr(model_card, "READER_MODELS", tmp_path)
+    r = client.get("/model-card").json()["ledgerReader"]
+    assert (r["evaluatedAt"], r["pages"], r["amounts"]) == ("2026-12-20", 3, 27)
+    assert r["readers"] == [
+        {"model": "bangla_amounts", "inUse": True, "testUnit": "amount", "test": 0.9367,
+         "realExact": 23, "realConfident": 21, "realConfidentRight": 20},
+        {"model": "bangla_digits", "inUse": False, "testUnit": "digit", "test": 0.9817,
+         "realExact": 16, "realConfident": 17, "realConfidentRight": 15},
+    ]
+
+
+def test_ledger_reader_without_a_real_test_shows_no_real_numbers(tmp_path, monkeypatch):
+    reader_files(tmp_path, real=False, amounts=False)
+    monkeypatch.setattr(model_card, "READER_MODELS", tmp_path)
+    r = client.get("/model-card").json()["ledgerReader"]
+    assert r["evaluatedAt"] is None and r["amounts"] == 0
+    assert r["readers"] == [{"model": "bangla_digits", "inUse": True, "testUnit": "digit", "test": 0.9817,
+                             "realExact": None, "realConfident": None, "realConfidentRight": None}]
+
+
+def test_no_reader_models_no_reader_section(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_card, "READER_MODELS", tmp_path)
+    monkeypatch.setattr(model_card, "RESULTS", tmp_path / "missing.json")
+    assert client.get("/model-card").json()["ledgerReader"] is None

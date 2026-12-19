@@ -13,14 +13,14 @@ type Pair = readonly [en: string, bn: string];
 const TYPES: Record<LedgerEntry['type'], Pair> = { income: ['Income', 'আয়'], expense: ['Expense', 'খরচ'], credit_given: ['Credit given', 'বাকি দেওয়া'], repayment_received: ['Repayment received', 'বাকি আদায়'] };
 const MIN_BOX = 0.02; // the backend refuses smaller boxes
 const UNSURE = 0.8; // a digit read with less confidence than this is highlighted for the officer to check
-// below this, readings of the team's handwritten test pages were mostly wrong (1 of 11); above it, 14 of 16 were right
+// team's handwritten test pages (27 amounts), whole-amount reader: at or above this 20 of 21 were right, below it 3 of 6
 const LOW = 0.75;
 const BN = '০১২৩৪৫৬৭৮৯';
 const toBn = (s: string) => s.replace(/\d/g, (d) => BN[+d]);
 const toLatin = (s: string) => s.replace(/[০-৯]/g, (d) => String(BN.indexOf(d)));
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Draw a box around one handwritten amount; our digit model reads it; the officer confirms or edits before anything is saved. */
+/** Draw a box around one handwritten amount; our model reads it; the officer confirms or edits before anything is saved. */
 export function LedgerReader({ borrowerId, photo, entries }: { borrowerId: string; photo: LedgerPhoto; entries: LedgerEntry[] }) {
   const lang = useLang();
   const t = (p: Pair) => (lang === 'bn' ? p[1] : p[0]);
@@ -71,7 +71,7 @@ export function LedgerReader({ borrowerId, photo, entries }: { borrowerId: strin
     });
   };
   const readError = read.error instanceof ApiError && read.error.code === 'MODEL_UNAVAILABLE'
-    ? t(['The digit reader is not available here. Type the amount from the photo instead.', 'এখানে সংখ্যা-পড়ার মডেল নেই। ছবি দেখে পরিমাণ লিখে দিন।'])
+    ? t(['The amount reader is not available here. Type the amount from the photo instead.', 'এখানে অঙ্ক-পড়ার মডেল নেই। ছবি দেখে পরিমাণ লিখে দিন।'])
     : read.error ? t(["Couldn't read this box. Draw it again around one amount, or type the amount.", 'এই ঘরটি পড়া যায়নি। একটি পরিমাণের চারপাশে আবার ঘর আঁকুন, অথবা পরিমাণ লিখে দিন।']) : undefined;
   const r = read.data;
 
@@ -102,7 +102,7 @@ export function LedgerReader({ borrowerId, photo, entries }: { borrowerId: strin
 
       <div className="app-form">
         <p className="app-note">
-          {box ? t(['Box drawn. Read it with the digit model, or type the amount yourself.', 'ঘর আঁকা হয়েছে। মডেল দিয়ে পড়ুন, অথবা নিজে পরিমাণ লিখুন।'])
+          {box ? t(['Box drawn. Let the model read it, or type the amount yourself.', 'ঘর আঁকা হয়েছে। মডেল দিয়ে পড়ুন, অথবা নিজে পরিমাণ লিখুন।'])
             : t(['Drag a box around one amount on the photo.', 'ছবিতে একটি পরিমাণের চারপাশে টেনে একটি ঘর আঁকুন।'])}
         </p>
         <div className="app-row">

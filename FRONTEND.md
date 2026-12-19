@@ -313,6 +313,7 @@ Content blocks:
 5. **Calibration chart:** for P25, P50, P75, target coverage vs observed coverage (e.g. "actual income was above P25 in 74% of held-out weeks; target 75%"). Bar or dot chart with a target line.
 6. **Known limits:** short history, no annual seasonality from six months, cash earnings partly unobserved, synthetic borrowers not real-world validation.
 7. **Last evaluated:** date and commit hash.
+8. **Halkhata reader:** each reader's dataset test score (unseen writers) and, if measured, its result on the team-written ledger photos, stated as a small team sample, not a benchmark. Which reader is in use and which is the fallback.
 
 Data arrives from the backend as one JSON document (§8.2), written once by `python -m eval.run` (`backend/eval/README.md`). Without it the page shows "Evaluation pending" for each metric. A sixth table reports repayment-pressure weeks caught (recall) and correct flags (precision) for the P25 rule against the recent-median baseline.
 
@@ -660,7 +661,13 @@ interface ModelCard { synthetic: boolean; evaluatedAt: string | null; commit: st
   // share of held-out weeks with actual income ABOVE the quantile (0–1): target 0.75 / 0.5 / 0.25
   calibration: { quantile: 'p25' | 'p50' | 'p75'; target: number; observed: number }[];
   pressure: { rule: 'p25' | 'recent_median'; horizon: '1-4' | '5-12'; recall: number | null; precision: number | null;
-    pressureWeeks: number; flaggedWeeks: number }[] }   // model names, notes and limits are page text (EN/BN)
+    pressureWeeks: number; flaggedWeeks: number }[];    // model names, notes and limits are page text (EN/BN)
+  // halkhata reader: dataset scores (models/*.json) and the team-written photo test (models/halkhata_real_test.json)
+  ledgerReader?: { evaluatedAt: string | null;           // photo test date; null = not measured, show "Evaluation pending"
+    pages: number; amounts: number;
+    readers: { model: 'bangla_amounts' | 'bangla_digits'; inUse: boolean;
+      testUnit: 'amount' | 'digit'; test: number;          // share read exactly by writers the model never saw (synthetic amounts / single digits)
+      realExact: number | null; realConfident: number | null; realConfidentRight: number | null }[] } | null }  // null = no reader model
 ```
 
 ### 8.3 Endpoints the frontend expects (proposed; backend owns the final shape)
@@ -700,7 +707,7 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/borrowers/{id}/passport/shares` | 200 `PassportShare[]`, newest first, no tokens |
 | DELETE | `/passport/shares/{shareId}` | Revoke; 200 `PassportShare`. Revoking twice keeps the first time. `SHARE_NOT_FOUND` 404 |
 | POST | `/p/view` | Public Passport. Body `{ token }` (max 64 chars): POST keeps the token out of URLs and access logs, and a view is recorded. 200 `PublicPassport`. Errors: `PASSPORT_NOT_FOUND` 404, `PASSPORT_REVOKED` 410, `PASSPORT_EXPIRED` 410, `CONSENT_WITHDRAWN` 403 (statement consent) |
-| GET | `/model-card` | Model card. 200 `ModelCard` from `backend/eval/results.json`; without that file, a pending card (`evaluatedAt: null`, empty `accuracy`/`calibration`/`pressure`). No borrower data, public |
+| GET | `/model-card` | Model card. 200 `ModelCard` from `backend/eval/results.json`; without that file, a pending card (`evaluatedAt: null`, empty `accuracy`/`calibration`/`pressure`). `ledgerReader` from `backend/models/` (counts only, written by `train_digits/eval_photos.py`). No borrower data, public |
 | POST | `/demo/replay-week` → `WeekReplay` · POST `/demo/reset` → `{ borrowers }` | Demo controls. 404 unless the API has `DEMO_CONTROLS=1`. Replay adds Rina's prepared synthetic week (the 17th, held back by the seed) through the parser; `WEEK_ALREADY_ADDED` 409 the second time, `DEMO_NOT_SEEDED` 409 without her statement. Reset deletes every row and loads the seed again. |
 
 With statement consent withdrawn, the transactions, evidence-map, page and image endpoints and PATCH return `CONSENT_WITHDRAWN` 403 ("Statement consent was withdrawn.").

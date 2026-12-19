@@ -1,9 +1,10 @@
 'use client';
+import type * as React from 'react';
 import { Toolbar } from '@/components/creditlens/chrome';
 import { Button, SyntheticBadge } from '@/components/creditlens/core';
 import { CalibrationChart } from '@/components/creditlens/charts';
 import { Banner } from '@/components/creditlens/feedback';
-import { formatBDT, formatDate, formatNumber, useLang, T } from '@/components/creditlens/util';
+import { formatBDT, formatDate, formatNumber, useLang, T, type Lang } from '@/components/creditlens/util';
 import { Card } from '@/components/creditlens/screens/shared';
 import { useSetLang } from '@/components/app/Providers';
 import { ModeSwitch } from '@/components/app/OfficerShell';
@@ -34,7 +35,7 @@ const RULES: Record<ModelCard['pressure'][number]['rule'], Text> = {
 };
 
 const LIMITS: Text[] = [
-  { en: 'Every result here is measured on synthetic borrowers made by our own generator. It checks the engine, not real-world accuracy.', bn: 'এখানকার সব ফল আমাদের নিজের তৈরি কৃত্রিম ঋণগ্রহীতার উপর মাপা। এটি ইঞ্জিন যাচাই করে, বাস্তব নির্ভুলতা নয়।' },
+  { en: 'Every forecast result here is measured on synthetic borrowers made by our own generator. It checks the engine, not real-world accuracy.', bn: 'এখানকার সব পূর্বাভাসের ফল আমাদের নিজের তৈরি কৃত্রিম ঋণগ্রহীতার উপর মাপা। এটি ইঞ্জিন যাচাই করে, বাস্তব নির্ভুলতা নয়।' },
   { en: 'Real evaluation needs consented bKash statements; none are labelled yet.', bn: 'বাস্তব মূল্যায়নের জন্য সম্মতিসহ বিকাশ স্টেটমেন্ট দরকার; এখনও কোনোটি লেবেল করা হয়নি।' },
   { en: 'The test simulates about a year per borrower; real borrowers bring about 16 weeks, so no annual seasonality is learned.', bn: 'পরীক্ষায় প্রতি ঋণগ্রহীতার প্রায় এক বছর ধরা হয়েছে; বাস্তবে প্রায় ১৬ সপ্তাহের রেকর্ড থাকে, তাই বার্ষিক মৌসুমি ধরন শেখা হয় না।' },
   { en: 'Cash earnings outside bKash are not observed; declared values carry the borrower’s own estimate.', bn: 'বিকাশের বাইরের নগদ আয় দেখা যায় না; ঘোষিত মান ঋণগ্রহীতার নিজের অনুমান।' },
@@ -42,6 +43,17 @@ const LIMITS: Text[] = [
 ];
 
 const BUCKETS = ['1-4', '5-12'] as const;
+
+const READERS: Record<NonNullable<ModelCard['ledgerReader']>['readers'][number]['model'], { name: Text; how: Text }> = {
+  bangla_amounts: {
+    name: { en: 'Whole-amount reader', bn: 'পুরো অঙ্ক পড়ার মডেল' },
+    how: { en: 'Reads the whole boxed amount at once (CNN + BiLSTM, CTC), trained on synthetic amounts made from real handwritten digits.', bn: 'ঘরে থাকা পুরো অঙ্ক একবারে পড়ে (CNN + BiLSTM, CTC); আসল হাতে লেখা সংখ্যা দিয়ে তৈরি কৃত্রিম অঙ্কে প্রশিক্ষিত।' },
+  },
+  bangla_digits: {
+    name: { en: 'Digit reader', bn: 'একক সংখ্যা পড়ার মডেল' },
+    how: { en: 'Cuts the box into digits and reads each one (small CNN).', bn: 'ঘরটিকে আলাদা সংখ্যায় ভাগ করে প্রতিটি পড়ে (ছোট CNN)।' },
+  },
+};
 
 export default function ModelCardPage() {
   const lang = useLang();
@@ -64,7 +76,7 @@ export default function ModelCardPage() {
       <>
         {measured
           ? <Banner tone="warning" title={t('Synthetic evaluation: an engine check, not real-world accuracy', 'কৃত্রিম মূল্যায়ন: ইঞ্জিন যাচাই, বাস্তব নির্ভুলতা নয়')}>
-              {t('Measured once on pre-registered synthetic seeds. Real accuracy needs consented statements.', 'আগে থেকে নির্ধারিত কৃত্রিম সিডে একবার মাপা হয়েছে। বাস্তব নির্ভুলতার জন্য সম্মতিসহ স্টেটমেন্ট দরকার।')}
+              {t('The forecast is measured once on pre-registered synthetic seeds. Real accuracy needs consented statements.', 'পূর্বাভাস আগে থেকে নির্ধারিত কৃত্রিম সিডে একবার মাপা হয়েছে। বাস্তব নির্ভুলতার জন্য সম্মতিসহ স্টেটমেন্ট দরকার।')}
             </Banner>
           : <Banner tone="info" title={t('Evaluation pending', 'মূল্যায়ন বাকি')}>{t('No result on this page is a measurement yet.', 'এই পাতার কোনো ফল এখনও মাপা হয়নি।')}</Banner>}
 
@@ -143,6 +155,8 @@ export default function ModelCardPage() {
           )}
         </Card>
 
+        {c.ledgerReader && <LedgerReaderCard r={c.ledgerReader} t={t} n={n} pending={pending} lang={lang} />}
+
         <Card title={t('Known limits', 'জানা সীমাবদ্ধতা')}>
           <ul className="app-list">{LIMITS.map((l) => <li key={l.en}>{t(l)}</li>)}</ul>
         </Card>
@@ -166,12 +180,57 @@ export default function ModelCardPage() {
         <div className="cl-pagehead">
           <div>
             <h1 className="large-title"><T>Model card</T></h1>
-            <p className="cl-pagehead__sub">{t('How the forecast is built and checked', 'পূর্বাভাস কীভাবে তৈরি ও যাচাই করা হয়')}</p>
+            <p className="cl-pagehead__sub">{t('How the forecast and the ledger reader are built and checked', 'পূর্বাভাস ও খাতা-পড়ার মডেল কীভাবে তৈরি ও যাচাই করা হয়')}</p>
           </div>
           <SyntheticBadge variant="synthetic" />
         </div>
         {body()}
       </main>
     </>
+  );
+}
+
+type T2 = (x: Text | string, bn?: string) => string;
+
+/** Halkhata reader results: dataset scores in unseen handwriting, and the small team-written photo test. */
+function LedgerReaderCard({ r, t, n, pending, lang }: { r: NonNullable<ModelCard['ledgerReader']>; t: T2; n: (x: number) => string; pending: React.ReactNode; lang: Lang }) {
+  const pct = (x: number) => `${formatNumber(Math.round(x * 1000) / 10, lang)}%`;
+  const measured = !!r.evaluatedAt;
+  return (
+    <Card title={t('Halkhata reader', 'হালখাতা পড়ার মডেল')}
+      subtitle={t('Reads one handwritten amount inside a box the officer draws on a ledger photo. It only proposes a number: the officer confirms or edits every line, and the entry stays declared.',
+        'কর্মকর্তা খাতার ছবিতে যে ঘর আঁকেন, তার ভেতরের একটি হাতে লেখা অঙ্ক পড়ে। মডেল শুধু একটি সংখ্যা প্রস্তাব করে: প্রতিটি লাইন কর্মকর্তা নিশ্চিত বা সংশোধন করেন, এবং লাইনটি ঘোষিত থাকে।')}>
+      <div className="cl-table-wrap">
+        <table className="cl-table">
+          <thead><tr>
+            <th scope="col">{t('Reader', 'মডেল')}</th>
+            <th scope="col">{t('Dataset test', 'ডেটাসেট পরীক্ষা')}</th>
+            <th scope="col">{t('Team-written amounts, exact', 'দলের লেখা অঙ্ক, হুবহু')}</th>
+            <th scope="col">{t('Confident and right', 'নিশ্চিত ও সঠিক')}</th>
+          </tr></thead>
+          <tbody>
+            {r.readers.map((m) => (
+              <tr key={m.model}>
+                <th scope="row">{t(READERS[m.model].name)} <span className="cl-muted">({m.inUse ? t('in use', 'ব্যবহৃত') : t('fallback', 'বিকল্প')})</span></th>
+                <td className="cl-num">{pct(m.test)}<br /><small className="cl-muted">{m.testUnit === 'amount' ? t('synthetic amounts, unseen writers', 'কৃত্রিম অঙ্ক, অদেখা লেখক') : t('single digits, unseen writers', 'একক সংখ্যা, অদেখা লেখক')}</small></td>
+                <td className="cl-num">{measured && m.realExact !== null ? t(`${n(m.realExact)} of ${n(r.amounts)}`, `${n(r.amounts)}টির মধ্যে ${n(m.realExact)}টি`) : pending}</td>
+                <td className="cl-num">{measured && m.realConfident !== null && m.realConfidentRight !== null
+                  ? <>{t(`${n(m.realConfidentRight)} of ${n(m.realConfident)}`, `${n(m.realConfident)}টির মধ্যে ${n(m.realConfidentRight)}টি`)}<br /><small className="cl-muted">{t('confidence 75% or more', 'নিশ্চয়তা ৭৫% বা বেশি')}</small></>
+                  : pending}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="app-list">
+        {r.readers.map((m) => <li key={m.model}><b>{t(READERS[m.model].name)}:</b> {t(READERS[m.model].how)}</li>)}
+        <li>{measured
+          ? t(`Team-written test: ${n(r.amounts)} amounts on ${n(r.pages)} phone photos of handwritten ledger pages, measured ${formatDate(r.evaluatedAt!)}. Real handwriting, but a small sample from our own team, not a benchmark, and we looked at these photos while designing the synthetic training data.`,
+              `দলের হাতে লেখা পরীক্ষা: হাতে লেখা খাতার ${n(r.pages)}টি ফোন-ছবিতে ${n(r.amounts)}টি অঙ্ক, মাপা হয়েছে ${formatDate(r.evaluatedAt!, { lang })}। আসল হাতের লেখা, তবে আমাদের দলেরই ছোট নমুনা, কোনো মানদণ্ড নয়; আর কৃত্রিম প্রশিক্ষণ-ডেটা বানানোর সময় আমরা এই ছবিগুলো দেখেছি।`)
+          : <>{t('Test on real handwritten ledger photos:', 'আসল হাতে লেখা খাতার ছবিতে পরীক্ষা:')} {pending}</>}</li>
+        <li>{t('Dataset tests use BanglaLekha-Isolated handwriting (CC BY 4.0) by writers kept out of training. The whole-amount test is on synthetic amounts made from it, not on real ledger photos.',
+          'ডেটাসেট পরীক্ষায় BanglaLekha-Isolated (CC BY 4.0)-এর সেই লেখকদের লেখা ব্যবহার হয়েছে যাদের প্রশিক্ষণে রাখা হয়নি। পুরো অঙ্কের পরীক্ষা তা দিয়ে বানানো কৃত্রিম অঙ্কে, আসল খাতার ছবিতে নয়।')}</li>
+      </ul>
+    </Card>
   );
 }

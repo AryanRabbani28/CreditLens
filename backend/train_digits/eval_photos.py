@@ -5,9 +5,11 @@ and "best": whichever of the two is more confident. Confidence is checked too: a
 
     .venv/Scripts/python train_digits/eval_photos.py ../data/private/ledger-test/labels.json [montage.png]
 
-The photos and labels stay in data/private/ (gitignored); only the counts are reported.
+The photos and labels stay in data/private/ (gitignored). Only counts are reported, and saved to
+models/halkhata_real_test.json for the model card.
 """
 
+import datetime
 import json
 import sys
 from pathlib import Path
@@ -15,7 +17,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.digit_model import get_reader
+from app.digit_model import MODELS, get_reader
 from app.engine.digits import read_amount, read_whole_amount
 
 
@@ -37,11 +39,21 @@ def main(labels_path: str, montage: str | None = None):
     for page, t, reads in rows:
         cells = "  ".join(f"{k} {r['text']:>6} {r['confidence']:.2f} {'ok' if r['text'] == t else '--'}" for k, r in reads.items())
         print(f"{page}  {t:>6}  {cells}")
+    names = {"digits": reader.info["name"], "whole": (reader.amount_info or {}).get("name")}
+    saved = []
     for k in rows[0][2]:
         got = [(r[k]["text"] == t, r[k]["confidence"]) for _, t, r in rows]
         sure = [ok for ok, c in got if c >= 0.75]
         print(f"{k:>6}: amounts read exactly {sum(ok for ok, _ in got)}/{len(got)}; "
               f"confidence >= 0.75: {sum(sure)}/{len(sure)} right, below: {sum(ok for ok, c in got if c < 0.75)}/{len(got) - len(sure)}")
+        if k in names:
+            saved.append({"model": names[k], "exact": sum(ok for ok, _ in got),
+                          "confident": len(sure), "confident_right": sum(sure)})
+    (MODELS / "halkhata_real_test.json").write_text(json.dumps({
+        "evaluated_at": datetime.date.today().isoformat(),
+        "pages": len(labels["pages"]), "amounts": len(rows),
+        "readers": saved,
+    }, indent=2) + "\n", encoding="utf-8")
     if montage:
         w, h = 260, 90
         out = Image.new("RGB", (w * 3, (h + 22) * ((len(crops) + 2) // 3)), "white")

@@ -51,7 +51,7 @@ let declSeq = 4;
 
 // ---- consents ----
 const consented = new Set<string>(); // `${borrowerId}:${scope}`
-// uploaded ledger pages live in this tab only (object URLs); the digit model itself needs the live server
+// uploaded ledger pages live in this tab only (object URLs); the reader models themselves need the live server
 const uploaded: Record<string, Ledger> = {};
 const photoOwner: Record<string, string> = {};
 let ledgerSeq = 0;
@@ -477,7 +477,7 @@ export const mockSource: DataSource = {
   },
   async readLedgerAmount() {
     await wait(300);
-    throw new ApiError(503, 'MODEL_UNAVAILABLE', 'The digit reader runs on the live server. Type the amount instead.');
+    throw new ApiError(503, 'MODEL_UNAVAILABLE', 'The amount reader runs on the live server. Type the amount instead.');
   },
   async addLedgerEntry(photoId, input): Promise<LedgerEntry> {
     const owner = photoOwner[photoId];

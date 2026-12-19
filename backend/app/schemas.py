@@ -481,6 +481,25 @@ class PressureOut(CamelModel):
     flagged_weeks: int  # held-out weeks the rule flagged
 
 
+class ReaderResultOut(CamelModel):
+    model: Literal["bangla_amounts", "bangla_digits"]
+    in_use: bool  # the one the read endpoint runs
+    test_unit: Literal["amount", "digit"]  # what `test` counts: whole synthetic amounts or single digits read exactly
+    test: float  # share right on BanglaLekha-Isolated writers the model never saw
+    real_exact: int | None  # team-written amounts read exactly; None = not measured
+    real_confident: int | None  # of those, readings at confidence >= 0.75
+    real_confident_right: int | None
+
+
+class LedgerReaderCardOut(CamelModel):
+    """Halkhata reader: dataset test scores and a small team-written photo test (models/halkhata_real_test.json)."""
+
+    evaluated_at: datetime.date | None  # photo test date; None = not measured
+    pages: int
+    amounts: int
+    readers: list[ReaderResultOut]
+
+
 class ModelCardOut(CamelModel):
     """Measured on synthetic borrowers only (eval/results.json). evaluated_at None = evaluation pending."""
 
@@ -498,6 +517,7 @@ class ModelCardOut(CamelModel):
     accuracy: list[AccuracyOut]
     calibration: list[CalibrationOut]
     pressure: list[PressureOut]
+    ledger_reader: LedgerReaderCardOut | None = None  # None when no reader model is installed
 
 
 PassportField = Literal["income", "lean", "obligations", "history", "identity"]

@@ -1,0 +1,19 @@
+{
+  "evaluated_at": "2026-12-20",
+  "pages": 3,
+  "amounts": 27,
+  "readers": [
+    {
+      "model": "bangla_digits",
+      "exact": 16,
+      "confident": 17,
+      "confident_right": 15
+    },
+    {
+      "model": "bangla_amounts",
+      "exact": 23,
+      "confident": 21,
+      "confident_right": 20
+    }
+  ]
+}
