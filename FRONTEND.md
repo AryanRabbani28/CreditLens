@@ -313,7 +313,7 @@ Content blocks:
 5. **Calibration chart:** for P25, P50, P75, target coverage vs observed coverage (e.g. "actual income was above P25 in 74% of held-out weeks; target 75%"). Bar or dot chart with a target line.
 6. **Known limits:** short history, no annual seasonality from six months, cash earnings partly unobserved, synthetic borrowers not real-world validation.
 7. **Last evaluated:** date and commit hash.
-8. **Halkhata reader:** each reader's dataset test score (unseen writers) and, if measured, its result on the team-written ledger photos, stated as a small team sample, not a benchmark. Which reader is in use and which is the fallback.
+8. **Halkhata reader:** each reader's dataset test score (unseen writers) and, if measured, its result on the team-written ledger photos, stated as a small team sample, not a benchmark. Which reader is in use and which is the fallback. The formats it was not trained on (English digits, ৳, “/-”, words, crossed-out numbers) and that decimals are not supported.
 
 Data arrives from the backend as one JSON document (§8.2), written once by `python -m eval.run` (`backend/eval/README.md`). Without it the page shows "Evaluation pending" for each metric. A sixth table reports repayment-pressure weeks caught (recall) and correct flags (precision) for the P25 rule against the recent-median baseline.
 

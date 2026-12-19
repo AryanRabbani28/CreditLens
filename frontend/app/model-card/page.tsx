@@ -230,6 +230,10 @@ function LedgerReaderCard({ r, t, n, pending, lang }: { r: NonNullable<ModelCard
           : <>{t('Test on real handwritten ledger photos:', 'আসল হাতে লেখা খাতার ছবিতে পরীক্ষা:')} {pending}</>}</li>
         <li>{t('Dataset tests use BanglaLekha-Isolated handwriting (CC BY 4.0) by writers kept out of training. The whole-amount test is on synthetic amounts made from it, not on real ledger photos.',
           'ডেটাসেট পরীক্ষায় BanglaLekha-Isolated (CC BY 4.0)-এর সেই লেখকদের লেখা ব্যবহার হয়েছে যাদের প্রশিক্ষণে রাখা হয়নি। পুরো অঙ্কের পরীক্ষা তা দিয়ে বানানো কৃত্রিম অঙ্কে, আসল খাতার ছবিতে নয়।')}</li>
+        <li>{t('Formats: trained only on Bangla digits ০–৯, with or without commas (২,৪১৫ or ১,২৩,৪৫৬). Not trained on English digits, the ৳ sign, “/-” or “টাকা”, amounts in words, or crossed-out numbers. Box only the digits, or type the amount.',
+          'লেখার ধরন: শুধু বাংলা সংখ্যা ০–৯ দিয়ে প্রশিক্ষিত, কমাসহ বা কমা ছাড়া (২,৪১৫ বা ১,২৩,৪৫৬)। ইংরেজি সংখ্যা, ৳ চিহ্ন, “/-” বা “টাকা”, কথায় লেখা অঙ্ক বা কাটাকুটি করা সংখ্যায় প্রশিক্ষিত নয়। ঘরে শুধু সংখ্যাগুলো রাখুন, অথবা পরিমাণ নিজে লিখুন।')}</li>
+        <li>{t('Decimals are not supported: a dot is read as a thousands separator, so ১২.৫০ can come back as ১২৫০, sometimes with high confidence. Check any amount with paisa yourself.',
+          'দশমিক সমর্থিত নয়: বিন্দুকে হাজারের বিভাজক ধরা হয়, তাই ১২.৫০ পড়া হতে পারে ১২৫০, কখনও বেশি নিশ্চয়তা নিয়েও। পয়সাসহ যেকোনো পরিমাণ নিজে যাচাই করুন।')}</li>
       </ul>
     </Card>
   );
