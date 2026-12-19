@@ -286,12 +286,13 @@ class EvidenceMap(CamelModel):
 
 
 class LedgerPhotoOut(CamelModel):
-    # No url until ledger upload exists: the screen draws a labelled AI-generated placeholder instead.
+    # Seeded pages have no url: the screen draws a labelled AI-generated placeholder instead.
     id: str
     width: int
     height: int
     taken_at: datetime.datetime
     synthetic: bool
+    url: str | None = Field(default=None, exclude_if=lambda v: v is None)  # only uploaded pages have one
 
 
 class LedgerMarker(CamelModel):
@@ -309,6 +310,53 @@ class LedgerEntryOut(CamelModel):
     note: str | None
     marker: LedgerMarker
     provenance: Literal["declared"]
+    reading: "LedgerReadingRecord | None" = None  # what the digit model read, when it was used
+
+
+class LedgerReadingRecord(CamelModel):
+    text: str
+    confidence: float
+    model: str
+
+
+Box = Annotated[list[Annotated[float, Field(ge=0, le=1)]], Field(min_length=4, max_length=4)]  # x0, y0, x1, y1
+
+
+class LedgerReadIn(CamelModel):
+    box: Box
+
+
+class DigitRead(CamelModel):
+    digit: int
+    confidence: float
+    box: list[float]  # 0-1 of the officer's box
+
+
+class ReaderModelOut(CamelModel):
+    name: str
+    test_accuracy: float
+
+
+class LedgerReadOut(CamelModel):
+    text: str
+    value: int | None
+    confidence: float
+    digits: list[DigitRead]
+    model: ReaderModelOut
+
+
+class LedgerReadingIn(CamelModel):
+    text: str = Field(pattern=r"^\d{0,12}$")
+    confidence: float = Field(ge=0, le=1)
+
+
+class LedgerEntryIn(CamelModel):
+    date: datetime.date
+    amount: float = Field(gt=0, le=10_000_000)  # taka, as the officer confirmed it
+    type: Literal["income", "expense", "credit_given", "repayment_received"]
+    note: str | None = Field(default=None, max_length=200)
+    box: Box
+    reading: LedgerReadingIn | None = None
 
 
 class LedgerOut(CamelModel):

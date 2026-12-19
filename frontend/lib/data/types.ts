@@ -123,8 +123,31 @@ export const LedgerEntrySchema = z.looseObject({
   note: z.string().nullable(),
   marker: z.object({ x: z.number(), y: z.number() }), // 0-1 of the photo
   provenance: z.literal('declared'), // a photo shows what was written, not that it is true
+  // what the digit model read, when the officer used it; `amount` is what the officer confirmed
+  reading: z.object({ text: z.string(), confidence: z.number(), model: z.string() }).nullish(),
 });
 export type LedgerEntry = z.infer<typeof LedgerEntrySchema>;
+
+/** x0, y0, x1, y1 as 0-1 of the photo. */
+export type LedgerBox = [number, number, number, number];
+
+export const LedgerReadSchema = z.object({
+  text: z.string(), // digits as read, '' when none were found
+  value: z.number().nullable(),
+  confidence: z.number(), // the weakest digit's
+  digits: z.array(z.object({ digit: z.number(), confidence: z.number(), box: z.array(z.number()) })),
+  model: z.object({ name: z.string(), testAccuracy: z.number() }),
+});
+export type LedgerRead = z.infer<typeof LedgerReadSchema>;
+
+export interface LedgerEntryInput {
+  date: string;
+  amount: number; // taka, as the officer confirmed it
+  type: LedgerEntry['type'];
+  note?: string;
+  box: LedgerBox;
+  reading?: { text: string; confidence: number };
+}
 
 export const LedgerSchema = z.object({ photos: z.array(LedgerPhotoSchema), entries: z.array(LedgerEntrySchema) });
 export type Ledger = z.infer<typeof LedgerSchema>;

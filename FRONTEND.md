@@ -474,15 +474,22 @@ interface Transaction {
 }
 
 interface LedgerPhoto { id: string; width: number; height: number; takenAt: string; synthetic: boolean;
-  url?: string }   // absent until ledger upload exists: the viewer draws a placeholder labelled AI-generated
+  url?: string }   // uploaded pages only (API path, stored without EXIF); seeded pages have none and are drawn as a labelled AI-generated placeholder
 
 interface LedgerEntry { id: string; photoId: string; n: number;   // line number on the page
   date: string; amount: number;
   type: 'income' | 'expense' | 'credit_given' | 'repayment_received';
   note: string | null; marker: { x: number; y: number };          // 0–1 of the photo
-  provenance: 'declared' }                                         // never observed: a photo shows what was written
+  provenance: 'declared';                                          // never observed: a photo shows what was written
+  reading?: { text: string; confidence: number; model: string } | null }  // what the digit model read; amount is what the officer confirmed
 
 interface Ledger { photos: LedgerPhoto[]; entries: LedgerEntry[] }
+
+interface LedgerRead {               // POST /ledger/photos/{id}/read; nothing is saved
+  text: string; value: number | null; // '' / null when no digits were found
+  confidence: number;                 // the weakest digit's, 0–1
+  digits: { digit: number; confidence: number; box: number[] }[];  // left to right; box 0–1 of the officer's box
+  model: { name: string; testAccuracy: number } }                  // accuracy on writers the model never saw
 
 interface ReconCandidate {            // same amount and direction, dates at most 2 days apart; nothing merges by itself
   id: string;                         // "<ledger entry id>:<transaction id>"
@@ -671,8 +678,10 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | GET | `/borrowers/{id}/transactions` | Evidence table; plain `Transaction[]` ordered by date, document, page, row (empty without documents). Errors: `BORROWER_NOT_FOUND` 404 |
 | PATCH | `/transactions/{txId}` | Recategorise. Body `{ category: <one of the fixed categories>, note?: string (max 500) }`; 200 updated `Transaction`. Appends a correction (from, to, by, at, note) and never overwrites the original; the same category again changes nothing. Forecast and affordability use the corrected category. Errors: `TRANSACTION_NOT_FOUND` 404, `VALIDATION_ERROR` 422 |
 | GET | `/borrowers/{id}/ledger` | Intake ledger viewer, Evidence ledger card and drawer. 200 `Ledger`, entries ordered by date; `{ photos: [], entries: [] }` when there are none. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_WITHDRAWN` 403 once ledger consent is revoked (statement consent is separate) |
-| POST | `/borrowers/{id}/ledger-photos` | Halkhata upload (cut for the finals; seeded pages only) |
-| POST/PATCH/DELETE | `/ledger-photos/{photoId}/entries` | Ledger entry form (cut for the finals) |
+| POST | `/borrowers/{id}/ledger/photos` | Intake. Multipart `file` (JPEG, PNG or WebP, ≤ 10 MB); re-encoded without EXIF, longest side ≤ 2000 px. 201 `LedgerPhoto` with `url`. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_REQUIRED` 403 (ledger consent), `FILE_TOO_LARGE` 413, `UNSUPPORTED_FILE` 415 |
+| GET | `/ledger/photos/{photoId}/image` | The stored JPEG, `Cache-Control: no-store`. Errors: `PHOTO_NOT_FOUND` 404, `CONSENT_WITHDRAWN` 403 |
+| POST | `/ledger/photos/{photoId}/read` | Body `{ box: [x0, y0, x1, y1] }` (0–1). 200 `LedgerRead`; saves nothing. Errors: `PHOTO_NOT_FOUND` 404, `BAD_BOX` / `VALIDATION_ERROR` 422, `MODEL_UNAVAILABLE` 503 (no model file on the server; the officer types the amount) |
+| POST | `/ledger/photos/{photoId}/entries` | Body `{ date, amount, type, note?, box, reading?: { text, confidence } }`. 201 `LedgerEntry`, always declared, `n` = next line on the photo, marker = box centre; `reading` is stored beside the officer's amount |
 | POST | `/borrowers/{id}/declarations` | Expenses, obligations and other household income (body: `Declaration` without `id`, `borrowerId`, `declaredAt`; amount in BDT, at most 2 decimals; `lender` / `remainingInstalments` obligation only, `earner` / `source` other_income only, else `VALIDATION_ERROR` 422); 201 `Declaration`. Append-only |
 | GET | `/borrowers/{id}/declarations` | Declarations, oldest first |
 | GET | `/borrowers/{id}/evidence-map` | `EvidenceMap`: weekly chart, monthly totals, summary figures, coverage. A week is lean when its business income is below 80% of the median week. 200 with `weeksOfRecords: 0` and null summary values when there are no records |

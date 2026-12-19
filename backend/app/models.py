@@ -255,6 +255,27 @@ class LedgerEntry(Base):
     provenance: Mapped[str] = mapped_column(default="declared")
 
 
+class LedgerPhotoImage(Base):
+    # An uploaded page, re-encoded without EXIF (no location or phone details). Its own table, so the deployed
+    # database gets it from create_all without a reset.
+    __tablename__ = "ledger_photo_images"
+
+    photo_id: Mapped[str] = mapped_column(ForeignKey("ledger_photos.id"), primary_key=True)
+    content_type: Mapped[str]
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class LedgerEntryReading(Base):
+    # What the digit model read for an entry. The entry's amount is what the officer confirmed; keeping both
+    # shows every correction, and the model never writes an entry on its own.
+    __tablename__ = "ledger_entry_readings"
+
+    entry_id: Mapped[str] = mapped_column(ForeignKey("ledger_entries.id"), primary_key=True)
+    model: Mapped[str]
+    model_text: Mapped[str]
+    model_confidence: Mapped[float]
+
+
 class ReconciliationAction(Base):
     # Append-only officer decisions on a candidate match; the latest one per match is its status (undo = pending).
     __tablename__ = "reconciliation_actions"

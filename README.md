@@ -92,6 +92,7 @@ Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to 
 |---|---|
 | Claude (Anthropic), via Claude Code | Design system, frontend specification, README and mockup code; scripting the pitch video's screen recordings, text cards and edit |
 | Google Gemini (`gemini-3.5-flash-lite`), via the Gemini API | In the product: Ask CreditLens (see Outside APIs below). Answers are labelled "AI-written" in the UI |
+| Halkhata digit reader (our own model) | In the product: reads a handwritten Bangla amount inside a box the officer draws on a ledger photo. A small CNN we trained on BanglaLekha-Isolated (see Datasets below); training script `backend/train_digits/train.py`, model `backend/models/bangla_digits.onnx`, test results `backend/models/bangla_digits.json`. The officer confirms or edits every reading before it is saved, the entry stays declared, and what the model read is stored beside the officer's amount |
 | Chatterbox (Resemble AI, MIT) | Pitch video narration: an AI voice cloned from the presenter's own voice, labelled on screen as "AI voice (cloned narrator)" |
 
 ### AI-generated media
@@ -138,6 +139,16 @@ The demo footage is a recording of the real mockup with its synthetic data; the 
 | pypdf | BSD-3-Clause | Checking synthetic statement PDFs in tests |
 | pdfplumber (with pdfminer.six, pypdfium2, Pillow) | MIT (pdfminer.six MIT, pypdfium2 Apache-2.0 / BSD-3-Clause, Pillow MIT-CMU) | Reading bKash statement PDFs: words with positions |
 | python-multipart | Apache-2.0 | Reading file uploads in the API |
+| NumPy | BSD-3-Clause | Image arrays for the halkhata digit reader |
+| ONNX Runtime | MIT | Running the trained digit model in the API |
+| PyTorch (training only, not deployed) | BSD-3-Clause | Training the digit model on a laptop |
+| ONNX | Apache-2.0 | Exporting the trained digit model |
+
+### Datasets
+
+| Dataset | Licence | Used for |
+|---|---|---|
+| BanglaLekha-Isolated, version 2 (Mohammed, Momen, Abedin, Biswas, Islam, Shom and Shopon, 2017; Mendeley Data, doi:10.17632/hf6sf8zrkc.2; *Data in Brief* 12, 103–107) | CC BY 4.0 | Training and testing the halkhata digit reader. Only the ten numeral classes are used. The images are not in this repository (`data/external/` is gitignored); only the trained model is |
 
 ### Hosting
 

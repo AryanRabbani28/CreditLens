@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataSource } from './source';
-import type { AskRequest, ConsentScope, ReconAction, DecisionInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PassportExpiry, PassportField, PolicyInput } from './types';
+import type { AskRequest, ConsentScope, ReconAction, DecisionInput, LedgerBox, LedgerEntryInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PassportExpiry, PassportField, PolicyInput } from './types';
 
 export const useBorrowers = () => useQuery({ queryKey: ['borrowers'], queryFn: () => dataSource.listBorrowers() });
 export const useBorrower = (id: string) => useQuery({ queryKey: ['borrowers', id], queryFn: () => dataSource.getBorrower(id) });
@@ -136,3 +136,35 @@ export const usePublicPassport = (token: string | null) =>
     queryKey: ['public-passport', token], queryFn: () => dataSource.viewPassport(token!), enabled: !!token,
     staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
+
+export function useUploadLedgerPhoto(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => dataSource.uploadLedgerPhoto(id, file),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ledger', id] }),
+  });
+}
+
+/** Reading saves nothing, so it is a mutation the officer triggers, not a cached query. */
+export function useReadLedgerAmount() {
+  return useMutation({ mutationFn: ({ photoId, box }: { photoId: string; box: LedgerBox }) => dataSource.readLedgerAmount(photoId, box) });
+}
+
+export function useAddLedgerEntry(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ photoId, input }: { photoId: string; input: LedgerEntryInput }) => dataSource.addLedgerEntry(photoId, input),
+    onSuccess: () => Promise.all(['ledger', 'reconciliation', 'evidence-map'].map((k) => qc.invalidateQueries({ queryKey: [k, id] }))),
+  });
+}
+
+/** The intake consent covers statements and ledger photos (the text read to the borrower names both), so both are recorded. */
+export function useGiveIntakeConsent(id: string) {
+  return useMutation({
+    mutationFn: async (givenBy: GivenBy) => {
+      const statements = await dataSource.giveConsent(id, 'statements', givenBy);
+      await dataSource.giveConsent(id, 'ledger', givenBy);
+      return statements;
+    },
+  });
+}

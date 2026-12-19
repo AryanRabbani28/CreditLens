@@ -28,3 +28,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.db
+
+# public training datasets (downloaded, never committed)
+data/external/

@@ -1,6 +1,6 @@
 import type {
   Affordability, AskAnswer, AskRequest, BorrowerSummary, ConsentRecord, ConsentScope, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary,
-  EvidenceMap, ForecastResponse, Ledger, ModelCard, PassportExpiry, PassportField, PassportShare, PassportShareCreated, PublicPassport, ReconAction, Reconciliation, Alert, WeekReplay, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
+  EvidenceMap, ForecastResponse, Ledger, LedgerBox, LedgerEntry, LedgerEntryInput, LedgerPhoto, LedgerRead, ModelCard, PassportExpiry, PassportField, PassportShare, PassportShareCreated, PublicPassport, ReconAction, Reconciliation, Alert, WeekReplay, GivenBy, LoanTerms, PolicyInput, PolicySettings, ScheduleResult, StatementPage, Transaction,
 } from './types';
 import { httpSource } from './http';
 import { mockSource } from './mock';
@@ -32,6 +32,12 @@ export interface DataSource {
   getEvidenceMap(id: string): Promise<EvidenceMap>;
   /** Seeded halkhata pages and their entries, all declared. CONSENT_WITHDRAWN 403 after ledger consent is revoked. */
   getLedger(id: string): Promise<Ledger>;
+  /** Stored without EXIF. CONSENT_REQUIRED 403 without ledger consent; UNSUPPORTED_FILE 415; FILE_TOO_LARGE 413. */
+  uploadLedgerPhoto(id: string, file: File): Promise<LedgerPhoto>;
+  /** The digit model reads the amount inside the box. Saves nothing. MODEL_UNAVAILABLE 503 when the server has no model. */
+  readLedgerAmount(photoId: string, box: LedgerBox): Promise<LedgerRead>;
+  /** The officer's confirmed line, always declared; keeps what the model read next to it. */
+  addLedgerEntry(photoId: string, input: LedgerEntryInput): Promise<LedgerEntry>;
   /** Candidate duplicates (best first) and the reconciled income over the ledger's dates. */
   getReconciliation(id: string): Promise<Reconciliation>;
   /** Appends an officer action; returns the whole reconciliation. ALREADY_MATCHED 409 if a side is confirmed elsewhere. */

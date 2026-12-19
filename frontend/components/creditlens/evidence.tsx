@@ -135,6 +135,8 @@ export function LedgerPhotoViewer({ entries, activeId, onSelect, photoUrl, heigh
   const [rot, setRot] = React.useState(0);
   const [zoom, setZoom] = React.useState<'fit' | '200'>('fit');
   const ctxLang = useLang(); const l = lang ?? ctxLang;
+  // an uploaded page can show names and phone numbers we cannot box, so privacy mode hides the whole photo
+  const { enabled: privacy } = usePrivacy();
   return (
     <div className="cl-viewer">
       <div className="cl-viewer__bar">
@@ -143,7 +145,8 @@ export function LedgerPhotoViewer({ entries, activeId, onSelect, photoUrl, heigh
       </div>
       <div className="cl-viewer__stage is-dark" style={{ height }}>
         <div className="cl-photo" style={{ width: zoom === 'fit' ? 'min(100%, ' + (height - 24) * 0.75 + 'px)' : 600 * 1.2, transform: `rotate(${rot}deg)` }}>
-          {photoUrl ? <img src={photoUrl} alt="Photographed ledger page" /> : <LedgerPlaceholder entries={entries} />}
+          {photoUrl ? <img src={photoUrl} alt="Photographed ledger page" className={privacy ? 'is-private' : undefined} /> : <LedgerPlaceholder entries={entries} />}
+          {photoUrl && privacy && <span className="cl-photo__label">{l === 'bn' ? 'গোপনীয়তা মোডে ছবি লুকানো' : 'Photo hidden in privacy mode'}</span>}
           {entries.map((e) => (
             <button key={e.id} type="button" className={cx('cl-marker', e.id === activeId && 'is-active')}
               style={{ left: `${e.marker.x * 100}%`, top: `${e.marker.y * 100}%` }} onClick={() => onSelect?.(e)}

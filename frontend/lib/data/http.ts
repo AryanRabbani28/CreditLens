@@ -3,10 +3,12 @@ import { ApiError } from './errors';
 import type { DataSource } from './source';
 import {
   AffordabilitySchema, AskAnswerSchema, BorrowerSummarySchema, ConsentRecordSchema, DecisionSchema, DeclarationSchema, DocumentSummarySchema,
-  EvidenceMapSchema, ForecastResponseSchema, LedgerSchema, ModelCardSchema, PassportShareCreatedSchema, PassportShareSchema, PublicPassportSchema, ReconciliationSchema, AlertSchema, WeekReplaySchema, DemoResetSchema, PolicySettingsSchema, ScheduleResultSchema, StatementPageSchema, TransactionSchema,
+  EvidenceMapSchema, ForecastResponseSchema, LedgerEntrySchema, LedgerPhotoSchema, LedgerReadSchema, LedgerSchema, ModelCardSchema, PassportShareCreatedSchema, PassportShareSchema, PublicPassportSchema, ReconciliationSchema, AlertSchema, WeekReplaySchema, DemoResetSchema, PolicySettingsSchema, ScheduleResultSchema, StatementPageSchema, TransactionSchema,
 } from './types';
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
+// uploaded ledger photos come with an API path; <img src> needs the server's address in front
+const withBase = <P extends { url?: string }>(p: P): P => (p.url ? { ...p, url: BASE + p.url } : p);
 
 interface Init { method?: string; body?: object | FormData }
 
@@ -77,7 +79,19 @@ export const httpSource: DataSource = {
     request(`/transactions/${encodeURIComponent(txId)}`, TransactionSchema, { method: 'PATCH', body: { category, ...(note ? { note } : {}) } }),
   getStatementPage: (docId, n) => request(`/documents/${encodeURIComponent(docId)}/pages/${n}`, StatementPageSchema),
   getEvidenceMap: (id) => request(`${b(id)}/evidence-map`, EvidenceMapSchema),
-  getLedger: (id) => request(`${b(id)}/ledger`, LedgerSchema),
+  getLedger: async (id) => {
+    const ledger = await request(`${b(id)}/ledger`, LedgerSchema);
+    return { ...ledger, photos: ledger.photos.map(withBase) };
+  },
+  uploadLedgerPhoto: async (id, file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return withBase(await request(`${b(id)}/ledger/photos`, LedgerPhotoSchema, { method: 'POST', body: form }));
+  },
+  readLedgerAmount: (photoId, box) =>
+    request(`/ledger/photos/${encodeURIComponent(photoId)}/read`, LedgerReadSchema, { method: 'POST', body: { box } }),
+  addLedgerEntry: (photoId, input) =>
+    request(`/ledger/photos/${encodeURIComponent(photoId)}/entries`, LedgerEntrySchema, { method: 'POST', body: input }),
   getReconciliation: (id) => request(`${b(id)}/reconciliation`, ReconciliationSchema),
   decideMatch: (matchId, action) =>
     request(`/reconciliation/${encodeURIComponent(matchId)}`, ReconciliationSchema, { method: 'POST', body: { action } }),

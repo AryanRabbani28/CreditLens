@@ -575,3 +575,23 @@ button { font: inherit; color: inherit; }
 .cl-ask__facts li.is-cited { background: var(--highlight-fill); outline: 2px solid var(--brand); outline-offset: -2px; font-weight: 600; color: var(--ink); }
 .cl-ask__facts li > svg { vertical-align: -2px; margin-right: 4px; }
 @media (max-width: 480px) { .cl-ask__form .cl-btn { width: 100%; } }
+
+/* ---------- LedgerReader: box an amount on an uploaded ledger photo ---------- */
+.cl-reader { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 760px) { .cl-reader { grid-template-columns: 1fr; } }
+.cl-reader__stage { position: relative; border-radius: var(--radius-md); background: #1f1a15; padding: var(--space-3); overflow: hidden; }
+.cl-reader__photo { position: relative; cursor: crosshair; touch-action: none; user-select: none; }
+.cl-reader__photo img { display: block; width: 100%; height: auto; pointer-events: none; }
+.cl-reader__photo.is-hidden { cursor: default; }
+.cl-reader__photo.is-hidden img { filter: blur(18px); }
+.cl-reader__privacy { position: absolute; inset: var(--space-3); display: flex; gap: var(--space-2); align-items: center; justify-content: center; padding: var(--space-4); text-align: center; color: #ffffff; font-weight: 600; background: rgba(0, 0, 0, 0.45); border-radius: var(--radius-md); }
+.cl-reader__box { position: absolute; border: 2px solid var(--brand); background: rgba(0, 127, 120, 0.12); box-shadow: 0 0 0 1px #ffffff; pointer-events: none; }
+.cl-reader__unsure { position: absolute; border: 2px dashed var(--warning); background: rgba(240, 180, 76, 0.22); }
+.cl-reader__result { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-tint); box-shadow: inset 0 0 0 1px var(--separator); }
+.cl-reader__label { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--muted); }
+.cl-reader__digits { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.cl-reader__digit { display: grid; place-items: center; min-width: 40px; padding: 4px 6px; border-radius: var(--radius-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--separator); font-size: 22px; line-height: 1.1; }
+.cl-reader__digit small { font-size: 11px; color: var(--muted); }
+.cl-reader__digit.is-unsure { background: var(--warning-tint); box-shadow: inset 0 0 0 2px var(--warning); }
+.cl-reader__arrow { color: var(--muted); font-size: 18px; }
+.cl-photo img.is-private { filter: blur(18px); }

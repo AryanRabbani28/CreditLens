@@ -10,7 +10,7 @@ import modelCardFixture from './model-card.json';
 import askAnswers from './ask-answers.json';
 import { AskAnswerSchema, ModelCardSchema } from './types';
 import type {
-  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LoanTerms, ReconAction, ReconCandidate, Reconciliation, Alert, PassportExpiry, PassportField, PassportShare, PolicySettings, PublicPassport,
+  Affordability, ConsentRecord, Decision, DecisionInput, Declaration, DeclarationInput, DocumentSummary, EvidenceMap, ForecastResponse, Ledger, LedgerEntry, LedgerPhoto, LoanTerms, ReconAction, ReconCandidate, Reconciliation, Alert, PassportExpiry, PassportField, PassportShare, PolicySettings, PublicPassport,
   ScheduleOption, ScheduleResult, SourceRef, StatementRowRef, TracedValue, Transaction, WeekReplay,
 } from './types';
 
@@ -51,6 +51,10 @@ let declSeq = 4;
 
 // ---- consents ----
 const consented = new Set<string>(); // `${borrowerId}:${scope}`
+// uploaded ledger pages live in this tab only (object URLs); the digit model itself needs the live server
+const uploaded: Record<string, Ledger> = {};
+const photoOwner: Record<string, string> = {};
+let ledgerSeq = 0;
 
 // ---- affordability refs, mirroring backend/app/engine/affordability.py ----
 const declRef = (n: number): SourceRef => ({ kind: 'declaration', declarationId: `d${n}`, declaredBy: 'borrower', declaredAt: DECLARED_AT });
@@ -452,7 +456,41 @@ export const mockSource: DataSource = {
   },
   async getLedger(id) {
     requireBorrower(id);
-    return id === RINA ? rinaLedger : { photos: [], entries: [] };
+    const base = id === RINA ? rinaLedger : { photos: [], entries: [] };
+    const extra = uploaded[id] ?? { photos: [], entries: [] };
+    return { photos: [...base.photos, ...extra.photos], entries: [...base.entries, ...extra.entries] };
+  },
+  async uploadLedgerPhoto(id, file): Promise<LedgerPhoto> {
+    requireBorrower(id);
+    if (id !== RINA && !consented.has(`${id}:ledger`)) {
+      throw new ApiError(403, 'CONSENT_REQUIRED', "Record the borrower's ledger consent before uploading photos.");
+    }
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new ApiError(415, 'UNSUPPORTED_FILE', 'Upload a photo of the ledger page (JPEG, PNG or WebP).');
+    if (file.size > 10 * 1024 * 1024) throw new ApiError(413, 'FILE_TOO_LARGE', 'The file is larger than 10 MB.');
+    const bitmap = await createImageBitmap(file);
+    const photo: LedgerPhoto = { id: `up${++ledgerSeq}`, width: bitmap.width, height: bitmap.height, takenAt: new Date().toISOString(), synthetic: false, url: URL.createObjectURL(file) };
+    bitmap.close();
+    const l = (uploaded[id] ??= { photos: [], entries: [] });
+    l.photos.push(photo);
+    photoOwner[photo.id] = id;
+    return photo;
+  },
+  async readLedgerAmount() {
+    await wait(300);
+    throw new ApiError(503, 'MODEL_UNAVAILABLE', 'The digit reader runs on the live server. Type the amount instead.');
+  },
+  async addLedgerEntry(photoId, input): Promise<LedgerEntry> {
+    const owner = photoOwner[photoId];
+    if (!owner) throw new ApiError(404, 'PHOTO_NOT_FOUND', 'Ledger photo not found.', { id: photoId });
+    const l = uploaded[owner];
+    const [x0, y0, x1, y1] = input.box;
+    const entry: LedgerEntry = {
+      id: `le${++ledgerSeq}`, photoId, n: l.entries.filter((e) => e.photoId === photoId).length + 1, date: input.date, amount: input.amount,
+      type: input.type, note: input.note ?? null, marker: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, provenance: 'declared',
+      reading: input.reading ? { ...input.reading, model: 'bangla_digits' } : null,
+    };
+    l.entries.push(entry);
+    return entry;
   },
   async replayWeek() {
     await wait(400);

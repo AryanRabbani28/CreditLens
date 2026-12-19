@@ -1,0 +1,54 @@
+{
+  "dataset": "BanglaLekha-Isolated v2, numerals only (CC BY 4.0, doi:10.17632/hf6sf8zrkc.2)",
+  "images": 19748,
+  "writers": 1988,
+  "split": "by writer, 80/10/10, seed 2026",
+  "train": 15800,
+  "validation": 1982,
+  "test": 1966,
+  "validation_accuracy": 0.9803,
+  "test_accuracy": 0.9817,
+  "test_accuracy_by_digit": {
+    "0": 0.9747,
+    "1": 0.9798,
+    "2": 0.9949,
+    "3": 0.9645,
+    "4": 0.9797,
+    "5": 0.9949,
+    "6": 0.9695,
+    "7": 0.9948,
+    "8": 0.9949,
+    "9": 0.9692
+  },
+  "top_confusions": [
+    {
+      "true": 9,
+      "read_as": 1,
+      "count": 4
+    },
+    {
+      "true": 1,
+      "read_as": 9,
+      "count": 3
+    },
+    {
+      "true": 6,
+      "read_as": 5,
+      "count": 3
+    },
+    {
+      "true": 0,
+      "read_as": 1,
+      "count": 2
+    },
+    {
+      "true": 3,
+      "read_as": 6,
+      "count": 2
+    }
+  ],
+  "epochs": 12,
+  "seed": 2026,
+  "torch": "2.16.0+cpu",
+  "seconds": 314
+}
