@@ -18,7 +18,7 @@ A cash-flow affordability copilot for microfinance loan officers in Bangladesh. 
 | Lean Canvas / Pitch Deck (Google Drive PDF) | https://drive.google.com/file/d/1oE8fzzm1dBt8vKYafonf6t3lCgCtkwAV/view?usp=sharing |
 | Video pitch (YouTube, max 3 min) | https://youtu.be/oib_VdsWTxk |
 | Code repository | https://github.com/AryanRabbani28/CreditLens |
-| Frontend mockup (deployed) | https://credit-len-s.netlify.app/ |
+| Live app (deployed) | https://credit-lens-ecru.vercel.app/ |
 
 ## Status: build phase (11–20 December 2026)
 
@@ -33,7 +33,7 @@ Built so far:
 
 Every borrower, phone number, statement and figure in the repository and the demo is synthetic.
 
-The frontend runs at https://credit-len-s.netlify.app/ and the API at https://creditlens-8hrm.onrender.com/health. The API is on a free plan that sleeps when idle, so the first request after a pause can take up to a minute.
+The frontend runs at https://credit-lens-ecru.vercel.app/ (backup: https://credit-len-s.netlify.app/) and the API at https://creditlens-8hrm.onrender.com/health. The API is on a free plan that sleeps when idle, so the first request after a pause can take up to a minute.
 
 ## Repository layout
 
@@ -156,7 +156,8 @@ All on free tiers, Singapore region where a region is chosen.
 
 | Service | Used for |
 |---|---|
-| Netlify | Hosting the frontend |
+| Vercel | Hosting the frontend |
+| Netlify | Backup copy of the frontend |
 | Render | Hosting the FastAPI backend (web service) |
 | Neon | Hosted PostgreSQL database |
 
