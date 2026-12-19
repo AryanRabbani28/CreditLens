@@ -1,0 +1,21 @@
+{
+  "dataset": "Synthetic amounts made from BanglaLekha-Isolated v2 numerals (CC BY 4.0, doi:10.17632/hf6sf8zrkc.2)",
+  "writers": {
+    "train": 1591,
+    "validation": 199,
+    "test": 198
+  },
+  "split": "by writer, 80/10/10, seed 2026 (same writers as bangla_digits)",
+  "amounts": {
+    "train": 120000,
+    "validation": 4000,
+    "test": 4000
+  },
+  "validation_exact": 0.9385,
+  "test_exact": 0.9367,
+  "test_note": "Synthetic amounts in unseen handwriting, not real ledger photos.",
+  "epochs": 10,
+  "seed": 2026,
+  "torch": "2.16.0+cpu",
+  "seconds": 10410
+}

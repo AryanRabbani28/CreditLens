@@ -1,7 +1,15 @@
 import numpy as np
 from PIL import Image, ImageDraw
 
-from app.engine.digits import digit_input, read_amount
+from app.engine.digits import (
+    BLANK,
+    HEIGHT,
+    amount_input,
+    ctc_read,
+    digit_input,
+    read_amount,
+    read_whole_amount,
+)
 
 
 def page(blobs, size=(240, 80), ink=0, paper=255):
@@ -115,3 +123,72 @@ def test_a_single_wide_digit_is_not_cut():
     img = page([(20, 15, 80, 65), (100, 15, 140, 65)])  # a wide ০ next to a normal digit
     out = read_amount(img, fake_classifier([(0, 0.9), (4, 0.9)]))
     assert out["text"] == "04"
+
+
+# --- whole-amount reader (CRNN + CTC) ---
+
+
+def frames(*labels, p=0.9):
+    """CTC frame probabilities: each frame puts p on its label (BLANK for none) and spreads the rest."""
+    out = np.full((len(labels), 11), (1 - p) / 10, dtype=np.float32)
+    for t, lab in enumerate(labels):
+        out[t, BLANK if lab is None else lab] = p
+    return out
+
+
+def test_amount_input_keeps_aspect_and_puts_ink_high():
+    img = page([(20, 15, 45, 65), (120, 15, 145, 65)], size=(240, 80))
+    x = amount_input(img)
+    assert x.shape == (HEIGHT, round(240 * HEIGHT / 80))
+    assert x.dtype == np.float32 and 0 <= x.min() and x.max() <= 1
+    assert x[HEIGHT // 2, round(30 * HEIGHT / 80)] > 0.8  # inside a stroke
+    assert x[HEIGHT // 2, round(80 * HEIGHT / 80)] < 0.1  # paper between the strokes
+
+
+def test_amount_input_of_blank_paper_has_no_ink():
+    assert amount_input(page([])).max() < 0.1
+
+
+def test_ctc_read_collapses_repeats_and_needs_a_blank_between_equal_digits():
+    out = ctc_read(frames(None, 3, 3, None, 0, None, 0, None))
+    assert out["text"] == "300"
+    assert out["value"] == 300
+    assert [d["digit"] for d in out["digits"]] == [3, 0, 0]
+
+
+def test_ctc_read_boxes_span_the_frames_of_each_digit():
+    out = ctc_read(frames(None, 3, 3, None, 0, None, None, None))
+    assert out["digits"][0]["box"] == [0.125, 0.0, 0.375, 1.0]
+    assert out["digits"][1]["box"] == [0.5, 0.0, 0.625, 1.0]
+
+
+def test_ctc_read_confidence_is_the_weakest_digit():
+    probs = np.concatenate([frames(None, 7, None), frames(4, None, p=0.6)])
+    out = ctc_read(probs)
+    assert out["text"] == "74"
+    assert out["confidence"] == 0.6
+
+
+def test_ctc_read_a_likely_missed_digit_lowers_confidence():
+    probs = frames(None, 5, None, None, 2, None)
+    probs[2] = 0.02
+    probs[2, BLANK], probs[2, 8] = 0.52, 0.30  # the gap might hold an 8
+    out = ctc_read(probs)
+    assert out["text"] == "52"
+    assert out["confidence"] == 0.52
+
+
+def test_ctc_read_of_nothing_is_empty():
+    assert ctc_read(frames(None, None, None)) == {"text": "", "value": None, "confidence": 0.0, "digits": []}
+
+
+def test_read_whole_amount_runs_the_recogniser_once_on_the_whole_box():
+    shapes = []
+
+    def recognise(x):
+        shapes.append(x.shape)
+        return frames(None, 1, None, 5, None, 0, None, 0)
+
+    out = read_whole_amount(page([(20, 15, 45, 65)], size=(240, 80)), recognise)
+    assert shapes == [(1, 1, HEIGHT, round(240 * HEIGHT / 80))]
+    assert out["text"] == "1500" and out["value"] == 1500

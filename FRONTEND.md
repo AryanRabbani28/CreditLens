@@ -487,9 +487,10 @@ interface Ledger { photos: LedgerPhoto[]; entries: LedgerEntry[] }
 
 interface LedgerRead {               // POST /ledger/photos/{id}/read; nothing is saved
   text: string; value: number | null; // '' / null when no digits were found
-  confidence: number;                 // the weakest digit's, 0–1
-  digits: { digit: number; confidence: number; box: number[] }[];  // left to right; box 0–1 of the officer's box
-  model: { name: string; testAccuracy: number } }                  // accuracy on writers the model never saw
+  confidence: number;                 // the weakest digit's, 0–1 (bangla_amounts: also low when a digit may be missing)
+  digits: { digit: number; confidence: number; box: number[] }[];  // left to right; box 0–1 of the officer's box (bangla_amounts: full height)
+  model: { name: string; testAccuracy: number } }                  // name 'bangla_amounts' (whole amount; testAccuracy = synthetic amounts read exactly)
+                                                                   // or 'bangla_digits' (fallback; single digits right), both on writers the model never saw
 
 interface ReconCandidate {            // same amount and direction, dates at most 2 days apart; nothing merges by itself
   id: string;                         // "<ledger entry id>:<transaction id>"

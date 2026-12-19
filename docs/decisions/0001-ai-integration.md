@@ -1,6 +1,6 @@
 # 0001: How to add AI to the live product
 
-Status: **option A is built** (Ask CreditLens, pushed 19 Dec 2026); **option C is proposed** as a second feature
+Status: **option A is built** (Ask CreditLens, pushed 19 Dec 2026); **option C is built** on branch `halkhata-reader` (20 Dec 2026)
 
 ## Why this matters
 
@@ -54,6 +54,12 @@ The officer uploads a ledger photo on the Intake screen and draws a box around o
 - **Privacy:** write no real names on the test pages.
 - **Risks:** splitting touching or joined digits is the fragile part, and accuracy on real handwriting will be below the dataset score.
 - **Where it is built:** on a separate branch. Merge into `main` only if it reads the team's test pages well and all checks pass. **Stop at 6 PM on 20 Dec** if it is not ready.
+
+### Result (20 Dec 2026)
+
+Splitting the box into digits was the weak point, as expected: on 27 amounts the team wrote on 3 phone photos, the digit reader read 16 exactly, and 10 of its misses were wrong digit counts (shadow, touching digits). So we added a second model that reads the whole box at once: a small CNN + BiLSTM trained with CTC on 120,000 synthetic amounts composed from BanglaLekha-Isolated digits (touching digits, commas, slant, ruled lines, shadows, blur, JPEG), with the same writer split. It reads 93.7% of synthetic amounts exactly in unseen handwriting, and **23 of the 27 real amounts** (9 of 9 on the shadowed page, where the digit reader got 2). It is now the main reader; the digit model stays as the fallback when the amount model is not installed. Taking whichever of the two is more confident scored 24/27, one box more, which is within noise on 27 samples, so we kept the simpler single model.
+
+Limits: 27 amounts from 3 writers is a small sample, not a benchmark, and we saw those photos while designing the synthetic data. The officer still confirms every reading.
 
 ## Not recommended now
 

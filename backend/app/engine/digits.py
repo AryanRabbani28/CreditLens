@@ -1,7 +1,11 @@
 """Read a handwritten amount from a box the officer drew on a ledger photo.
 
-Pure: the digit classifier is passed in, so this module never loads a model. The training script uses
-`digit_input` too, so a digit is prepared the same way when the model learns and when it reads.
+Two readers, both pure (the model is passed in, so this module never loads one):
+- `read_amount` cuts the box into digits and classifies each one (the digit model).
+- `read_whole_amount` reads the whole box at once (the amount model: CNN + BiLSTM trained with CTC), so it
+  does not depend on cutting touching or shadowed digits apart.
+The training scripts use `digit_input` and `amount_input` too, so an image is prepared the same way when a
+model learns and when it reads.
 """
 
 from collections.abc import Callable
@@ -20,7 +24,12 @@ NARROW = 0.4  # ...narrow meaning under this share of the typical digit's width 
 TOUCHING = 1.6  # a group wider than this many times its height is two or more digits written touching
 DIGIT_WIDTH = 0.9  # a handwritten digit's usual width, as a share of its height, for counting touching digits
 
+HEIGHT = 40  # amount model input height, pixels; the width follows the box
+MAX_WIDTH = 400  # wider boxes are squeezed to this
+BLANK = 10  # CTC "no digit here" class, after the ten digits
+
 Classifier = Callable[[np.ndarray], np.ndarray]  # (N, 1, 28, 28) float32 -> (N, 10) probabilities
+Recogniser = Callable[[np.ndarray], np.ndarray]  # (1, 1, HEIGHT, W) float32 -> (W // 4, 11) probabilities
 
 
 def _ink(img: Image.Image) -> np.ndarray:
@@ -165,3 +174,51 @@ def read_amount(img: Image.Image, classify: Classifier) -> dict:
     ]
     text = "".join(str(d["digit"]) for d in read)
     return {"text": text, "value": int(text), "confidence": min(d["confidence"] for d in read), "digits": read}
+
+
+def amount_input(img: Image.Image) -> np.ndarray:
+    """The whole box -> the amount model's (HEIGHT, W) input: ink high, scaled so the box is HEIGHT tall."""
+    if img.height > MAX_HEIGHT:
+        img = img.resize((max(1, round(img.width * MAX_HEIGHT / img.height)), MAX_HEIGHT))
+    ink = _ink(img)
+    width = min(MAX_WIDTH, max(8, round(img.width * HEIGHT / img.height)))
+    small = Image.fromarray((ink * 255).astype(np.uint8)).resize((width, HEIGHT), Image.Resampling.LANCZOS)
+    x = np.asarray(small, dtype=np.float32) / 255
+    # strong strokes reach 1 whatever the pen or light; paper texture alone stays faint
+    return np.clip(x / max(float(np.percentile(x, 99.5)), 0.25), 0, 1).astype(np.float32)
+
+
+def ctc_read(probs: np.ndarray) -> dict:
+    """Greedy CTC decoding of (frames, 11) probabilities into the same shape `read_amount` returns.
+
+    A digit's confidence is its best frame. A gap where some digit was nearly as likely as "no digit" counts
+    too, so the overall confidence (the weakest of both) also drops when a digit may have been missed.
+    """
+    best = probs.argmax(axis=1)
+    n = len(best)
+    read, gaps = [], [1.0]
+    t = 0
+    while t < n:
+        end = t
+        while end + 1 < n and best[end + 1] == best[t]:
+            end += 1
+        if best[t] == BLANK:
+            gaps.append(float(probs[t : end + 1, BLANK].min()))
+        else:
+            read.append({
+                "digit": int(best[t]),
+                "confidence": round(float(probs[t : end + 1, best[t]].max()), 3),
+                "box": [round(t / n, 3), 0.0, round((end + 1) / n, 3), 1.0],
+            })
+        t = end + 1
+    if not read:
+        return {"text": "", "value": None, "confidence": 0.0, "digits": []}
+    text = "".join(str(d["digit"]) for d in read)
+    confidence = round(min(min(d["confidence"] for d in read), min(gaps)), 3)
+    return {"text": text, "value": int(text), "confidence": confidence, "digits": read}
+
+
+def read_whole_amount(img: Image.Image, recognise: Recogniser) -> dict:
+    """Reads the whole box with the amount model in one pass."""
+    probs = np.asarray(recognise(amount_input(img)[None, None]), dtype=np.float32)
+    return ctc_read(probs / probs.sum(axis=1, keepdims=True))

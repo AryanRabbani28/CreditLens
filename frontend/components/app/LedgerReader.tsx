@@ -137,13 +137,17 @@ export function LedgerReader({ borrowerId, photo, entries }: { borrowerId: strin
                 )}
                 <p className="app-note">
                   {lang === 'bn'
-                    ? `সবচেয়ে কম নিশ্চিত সংখ্যা: ${toBn(String(Math.round(r.confidence * 100)))}%। ${r.digits.some((d) => d.confidence < UNSURE) ? 'হলুদ চিহ্নিত সংখ্যাগুলো ছবির সাথে মিলিয়ে দেখুন।' : ''}`
-                    : `Least certain digit: ${Math.round(r.confidence * 100)}%. ${r.digits.some((d) => d.confidence < UNSURE) ? 'Check the digits marked in yellow against the photo.' : ''}`}
+                    ? `এই পড়ায় সবচেয়ে কম নিশ্চয়তা: ${toBn(String(Math.round(r.confidence * 100)))}%। ${r.digits.some((d) => d.confidence < UNSURE) ? 'হলুদ চিহ্নিত সংখ্যাগুলো ছবির সাথে মিলিয়ে দেখুন।' : ''}`
+                    : `Lowest confidence in this reading: ${Math.round(r.confidence * 100)}%. ${r.digits.some((d) => d.confidence < UNSURE) ? 'Check the digits marked in yellow against the photo.' : ''}`}
                 </p>
                 <p className="app-note">
-                  {lang === 'bn'
-                    ? `মডেল: হাতে লেখা বাংলা সংখ্যা, নতুন লেখকদের উপর পরীক্ষায় ${toBn(String(Math.round(r.model.testAccuracy * 1000) / 10))}% সঠিক (BanglaLekha-Isolated)।`
-                    : `Model: handwritten Bangla digits, ${Math.round(r.model.testAccuracy * 1000) / 10}% correct on writers it never saw (BanglaLekha-Isolated test set).`}
+                  {r.model.name === 'bangla_amounts'
+                    ? lang === 'bn'
+                      ? `মডেল: পুরো হাতে লেখা অঙ্ক একবারে পড়ে। নতুন লেখকদের হাতের লেখায় তৈরি কৃত্রিম অঙ্কের ${toBn(String(Math.round(r.model.testAccuracy * 1000) / 10))}% হুবহু সঠিক (BanglaLekha-Isolated থেকে তৈরি, আসল খাতার ছবি নয়)।`
+                      : `Model: reads the whole handwritten amount at once. ${Math.round(r.model.testAccuracy * 1000) / 10}% of synthetic amounts read exactly, in handwriting it never saw (built from BanglaLekha-Isolated, not real ledger photos).`
+                    : lang === 'bn'
+                      ? `মডেল: হাতে লেখা বাংলা সংখ্যা, নতুন লেখকদের উপর পরীক্ষায় ${toBn(String(Math.round(r.model.testAccuracy * 1000) / 10))}% সঠিক (BanglaLekha-Isolated)।`
+                      : `Model: handwritten Bangla digits, ${Math.round(r.model.testAccuracy * 1000) / 10}% correct on writers it never saw (BanglaLekha-Isolated test set).`}
                 </p>
               </>
             )}

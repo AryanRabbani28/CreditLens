@@ -85,6 +85,23 @@ def test_reading_a_box_returns_digits_and_saves_nothing(client, env):
         assert s.scalars(select(LedgerEntry).where(LedgerEntry.photo_id == photo["id"])).all() == []
 
 
+def test_reading_uses_the_whole_amount_model_when_installed(client, env):
+    def recognise(box):
+        out = np.full((8, 11), 0.01, dtype=np.float32)
+        for t, label in enumerate([10, 1, 10, 5, 10, 0, 10, 0]):  # 10 = CTC blank
+            out[t, label] = 0.9
+        return out
+
+    app.dependency_overrides[digit_model.get_reader] = lambda: digit_model.Reader(
+        lambda b: pytest.fail("the digit model must not run"), {"name": "bangla_digits", "test_accuracy": 0.97},
+        recognise, {"name": "bangla_amounts", "test_exact": 0.93})
+    photo = upload(client).json()
+    body = client.post(f"/ledger/photos/{photo['id']}/read", json={"box": [0.05, 0.05, 0.35, 0.35]}).json()
+    assert body["text"] == "1500" and body["value"] == 1500
+    assert [d["digit"] for d in body["digits"]] == [1, 5, 0, 0]
+    assert body["model"] == {"name": "bangla_amounts", "testAccuracy": 0.93}
+
+
 @pytest.mark.parametrize("box", [[0.5, 0.1, 0.4, 0.3], [0.1, 0.1, 0.11, 0.3], [-0.1, 0, 0.5, 0.5], [0, 0, 1]])
 def test_reading_rejects_a_bad_box(client, box):
     photo = upload(client).json()

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.digit_model import Reader, get_reader
-from app.engine.digits import read_amount
+from app.engine.digits import read_amount, read_whole_amount
 from app.errors import ApiError
 from app.models import (
     Borrower,
@@ -159,8 +159,13 @@ def read_photo_amount(photo_id: str, body: LedgerReadIn, db: Db, reader: Annotat
         raise ApiError(404, "PHOTO_NOT_FOUND", "This ledger page has no uploaded photo.", {"id": photo_id})
     img = Image.open(io.BytesIO(image.content))
     crop = img.crop((round(x0 * img.width), round(y0 * img.height), round(x1 * img.width), round(y1 * img.height)))
-    result = read_amount(crop, reader.classify)
-    return LedgerReadOut(**result, model={"name": reader.info["name"], "test_accuracy": reader.info["test_accuracy"]})
+    if reader.recognise:  # whole box at once: no cutting touching or shadowed digits apart
+        result = read_whole_amount(crop, reader.recognise)
+        model = {"name": reader.amount_info["name"], "test_accuracy": reader.amount_info["test_exact"]}
+    else:
+        result = read_amount(crop, reader.classify)
+        model = {"name": reader.info["name"], "test_accuracy": reader.info["test_accuracy"]}
+    return LedgerReadOut(**result, model=model)
 
 
 @router.post("/ledger/photos/{photo_id}/entries", response_model=LedgerEntryOut, status_code=201,
