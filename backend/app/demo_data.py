@@ -171,7 +171,9 @@ def seed_borrower_evidence(session: Session, borrower_id: str, last_updated: dat
         declare("obligation", profile.instalment_taka, lender="NGO loan", remaining_instalments=18)
     session.commit()
     if borrower_id == "moriom":
-        body = DecisionIn.model_validate({"loan": MORIOM_LOAN, "outcome": "approve", "officer": "Demo seed (synthetic)"})
+        body = DecisionIn.model_validate({
+            "loan": MORIOM_LOAN, "outcome": "approve", "officer": "Demo seed (synthetic)", "reason_code": "OTHER",
+            "reason_text": "Seeded synthetic example: approved above the recommendation to show a pressure alert."})
         create_decision(borrower_id, body, session, today)
 
 

@@ -35,6 +35,36 @@ def test_client_cannot_send_its_own_recommendation(env):
     assert r.status_code == 422 and code(r) == "VALIDATION_ERROR"
 
 
+def above_recommendation(client):
+    """A loan whose equal weekly instalment is BDT 100 over Rina's recommended maximum."""
+    rec = client.get("/borrowers/rina/affordability").json()["recommendedMaxInstalment"]["value"]
+    return {"principal": (int(rec) + 100) * 16, "serviceCharge": 0, "tenorWeeks": 16}
+
+
+def test_approve_above_the_recommendation_needs_a_reason(env):
+    client = rina(env)
+    body = {**APPROVE, "loan": above_recommendation(client)}
+    for bad in (body, {**body, "reasonCode": "OTHER"}, {**body, "reasonCode": "OTHER", "reasonText": "too short"},
+                {**body, "reasonText": "Borrower has a second income."}):
+        r = post(client, bad)
+        assert r.status_code == 422 and code(r) == "VALIDATION_ERROR" and "Approving above" in r.json()["error"]["message"]
+    assert client.get("/decisions/overrides").json() == []
+    r = post(client, {**body, **REASON})
+    assert r.status_code == 201 and r.json()["isOverride"] is True and r.json()["reasonCode"] == "BORROWER_REQUEST"
+    assert client.get("/decisions/overrides").json()[0]["isOverride"] is True
+
+
+def test_approve_at_or_below_the_recommendation_needs_no_reason(env):
+    client = rina(env)
+    rec = client.get("/borrowers/rina/affordability").json()["recommendedMaxInstalment"]["value"]
+    assert rec >= 1400  # LOAN is 22,400 over 16 weeks
+    r = post(client, APPROVE)
+    assert r.status_code == 201 and r.json()["isOverride"] is False
+    at = {**APPROVE, "loan": {"principal": int(rec) * 16, "serviceCharge": 0, "tenorWeeks": 16}}
+    r = post(client, at)
+    assert r.status_code == 201 and r.json()["isOverride"] is False
+
+
 def test_modify_is_an_override_with_final_terms_and_reason(env):
     client = rina(env)
     r = post(client, MODIFY)

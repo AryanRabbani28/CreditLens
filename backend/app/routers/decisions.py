@@ -61,14 +61,20 @@ def _terms(amount: int, instalment: int | None, schedule: str | None) -> dict | 
     return {"amount": taka(amount), "instalment": taka(instalment), "schedule": schedule}
 
 
+def _above(principal: int, service_charge: int, tenor_weeks: int, rec: int | None) -> bool:
+    """The equal weekly instalment (rounded up, like the rigid schedule's largest week) is above the recommendation."""
+    return rec is not None and -(-(principal + service_charge) // tenor_weeks) > rec
+
+
 def to_decision(d: Decision) -> DecisionOut:
+    above = _above(d.principal_paisa, d.service_charge_paisa, d.tenor_weeks, d.rec_instalment_paisa)
     return DecisionOut(
         id=d.id, borrower_id=d.borrower_id, at=d.at, officer=d.officer, outcome=d.outcome,
         loan={"principal": taka(d.principal_paisa), "service_charge": taka(d.service_charge_paisa),
               "tenor_weeks": d.tenor_weeks},
         recommendation=_terms(d.principal_paisa, d.rec_instalment_paisa, d.rec_schedule),
         final=_terms(d.final_amount_paisa, d.final_instalment_paisa, d.final_schedule),
-        reason_code=d.reason_code, reason_text=d.reason_text, is_override=d.outcome != "approve",
+        reason_code=d.reason_code, reason_text=d.reason_text, is_override=d.outcome != "approve" or above,
         policy_version=d.policy_version,
     )
 
@@ -89,6 +95,12 @@ def create_decision(borrower_id: str, body: DecisionIn, db: Db, today: Today):
     if result is None and body.outcome == "approve":
         # nothing to approve: the officer can still modify or decline
         raise ApiError(422, "INSUFFICIENT_EVIDENCE", INSUFFICIENT, {"missing": out["missing"]})
+    if (body.outcome == "approve" and result is not None
+            and _above(paisa(loan.principal), paisa(loan.service_charge), loan.tenor_weeks,
+                       out["recommended_max_instalment"]["value"])
+            and (body.reason_code is None or text is None or len(text) < 10)):
+        raise _invalid("Approving above the recommended maximum instalment needs a reason code and a reason of at "
+                       "least 10 characters.")
     fitted = result and result["fitted"]
     moved = fitted and [w["instalment"] for w in fitted["weeks"]] != [w["instalment"] for w in result["rigid"]["weeks"]]
 

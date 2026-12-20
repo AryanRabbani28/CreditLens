@@ -41,7 +41,9 @@ export default function Decision() {
   const [code, setCode] = React.useState('');
   const [text, setText] = React.useState('');
   const [attempt, setAttempt] = React.useState(0); // remounts the step button after a failed save
-  const needsReason = outcome !== 'approve';
+  // an Approve above the recommended maximum is an override too: it needs a reason, as the server requires
+  const aboveRecommendation = outcome === 'approve' && !!recValue && (loan.principal + loan.serviceCharge) / loan.tenorWeeks > recValue.value;
+  const needsReason = outcome !== 'approve' || aboveRecommendation;
   const textShort = text.trim().length < 10;
   const finalOk = outcome !== 'modify' || (Number(amount) > 0 && Number(instalment) > 0);
   const valid = finalOk && (!needsReason || (!!code && !textShort));
@@ -130,6 +132,9 @@ export default function Decision() {
           )}
           {needsReason && (
             <>
+              {aboveRecommendation && (
+                <p className="app-note">{t('This approval is above the recommended maximum instalment, so it needs a reason.', 'এই অনুমোদন সুপারিশকৃত সর্বোচ্চ কিস্তির চেয়ে বেশি, তাই কারণ লিখতে হবে।')}</p>
+              )}
               <SelectField label={t('Reason code', 'কারণের ধরন')} value={code} onChange={(e) => setCode(e.target.value)}>
                 <option value="">{t('Choose a reason', 'একটি কারণ বেছে নিন')}</option>
                 {REASONS.map((r) => <option key={r.code} value={r.code}>{r.en} · {r.bn}</option>)}
