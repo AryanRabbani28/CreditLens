@@ -64,7 +64,10 @@ export default function Assessment() {
   const forecast = fc.data;
   const affordability = aff.data;
   const policyVersion = affordability?.policyVersion ?? policy.data?.version;
-  const subtitle = [forecast && `Model ${forecast.model.id} ${forecast.model.version}`, policyVersion && `Lender policy ${policyVersion}`].filter(Boolean).join(' · ');
+  const modelLabel = forecast && (forecast.model.id === 'residual_quantile'
+    ? t(`Forecast model: residual quantile v${forecast.model.version}`, `পূর্বাভাস মডেল: residual quantile v${forecast.model.version}`)
+    : `Model ${forecast.model.id} ${forecast.model.version}`);
+  const subtitle = [modelLabel, policyVersion && `${t('Lender policy', 'ঋণদাতার নীতি')} ${policyVersion}`].filter(Boolean).join(' · ');
 
   const retry = (refetch: () => unknown) => <Button onClick={() => refetch()}>{t('Try again', 'আবার চেষ্টা করুন')}</Button>;
 
@@ -148,7 +151,8 @@ export default function Assessment() {
         <Button variant="gray" icon={Settings2} onClick={toPolicy}>Policy settings</Button>
       </div>
 
-      <Card title="Weekly income forecast" subtitle="Compared against a simple baseline so you can see the model earns its place."
+      <Card title={t('Weekly income forecast', 'সাপ্তাহিক আয়ের পূর্বাভাস')}
+        subtitle={t('Compared against a simple baseline. The P25 band, not the middle line, is what sizes the loan.', 'একটি সহজ বেসলাইনের সাথে তুলনা। ঋণের আকার ঠিক হয় P25 সীমা থেকে, মাঝের রেখা থেকে নয়।')}
         actions={<Switch label="Show baseline" checked={baseline} onChange={setBaseline} />}>
         {forecastBody()}
       </Card>

@@ -96,5 +96,5 @@ def test_reset_restores_the_seed(demo):
     assert len(client.get("/borrowers").json()) == 8
     assert max(t["date"] for t in client.get("/borrowers/rina/transactions").json()) == "2026-12-13"
     with Session(engine) as db:
-        assert db.scalars(select(Decision)).all() == []
+        assert [d.borrower_id for d in db.scalars(select(Decision))] == ["moriom"]  # only the seeded approval
     assert client.post("/demo/replay-week").status_code == 200  # the week can be replayed again

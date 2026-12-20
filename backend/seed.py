@@ -3,7 +3,13 @@ import argparse
 from sqlalchemy.orm import Session
 
 from app.db import dhaka_today, engine
-from app.demo_data import FIXTURE, run, seed_rina_evidence, shift_dates  # noqa: F401  (tests import these from here)
+from app.demo_data import (  # noqa: F401  (tests import these from here)
+    FIXTURE,
+    run,
+    seed_portfolio_evidence,
+    seed_rina_evidence,
+    shift_dates,
+)
 
 
 def main() -> None:
@@ -13,7 +19,7 @@ def main() -> None:
     today = dhaka_today()
     n = run(engine, args.reset, today)
     with Session(engine) as session:
-        seed_rina_evidence(session, today)
+        seed_portfolio_evidence(session, today)
     print(f"Seeded {n} borrowers, dates shifted to {today}.")
 
 

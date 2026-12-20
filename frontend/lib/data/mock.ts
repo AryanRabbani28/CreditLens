@@ -320,14 +320,20 @@ function mockPassport(fields: PassportField[], share?: PassportShare): PublicPas
 
 const zone = (h: number) => (h <= 4 ? 'actionable' : h <= 12 ? 'higher_uncertainty' : 'illustrative');
 
+/** Mirrors the backend rule: Rina turns 'alert' once the replayed week is in and a decision creates a pressure week. */
+function withStatus(b: (typeof borrowers)[number]) {
+  const n = b.id === RINA && weekAdded ? rinaAlerts().length : 0;
+  return n ? { ...b, status: 'alert' as const, openAlerts: n } : b;
+}
+
 export const mockSource: DataSource = {
   async listBorrowers() {
-    return borrowers;
+    return borrowers.map(withStatus);
   },
   async getBorrower(id) {
     const b = borrowers.find((x) => x.id === id);
     if (!b) throw new ApiError(404, 'BORROWER_NOT_FOUND', 'Borrower not found.');
-    return b;
+    return withStatus(b);
   },
   async getForecast(id): Promise<ForecastResponse> {
     requireBorrower(id);

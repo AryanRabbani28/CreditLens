@@ -6,22 +6,20 @@ import { Button, StatusChip } from '@/components/creditlens/core';
 import { GroupedList, SummaryTiles } from '@/components/creditlens/data';
 import { Banner, EmptyState } from '@/components/creditlens/feedback';
 import { useBorrower, useEvidenceMap } from '@/lib/data/hooks';
-import { useDemo } from '@/components/app/Providers';
 
 const TABS = [
-  { id: 'intake', title: 'Intake', sub: 'Consent, statements, ledger photos, declarations', icon: Upload },
-  { id: 'evidence', title: 'Evidence Map', sub: 'Every figure opens its source', icon: Activity },
-  { id: 'reconcile', title: 'Reconcile', sub: 'One possible duplicate to review', icon: GitMerge },
-  { id: 'assessment', title: 'Assessment', sub: 'Forecast and affordability', icon: ChartLine },
-  { id: 'schedule', title: 'Schedule', sub: 'Rigid and fitted repayment schedules', icon: CalendarRange },
-  { id: 'decision', title: 'Decision', sub: 'Approve, modify or decline', icon: Gavel },
-  { id: 'alerts', title: 'Alerts', sub: 'Early warnings and new weeks', icon: Bell },
+  { id: 'intake', title: 'Intake', sub: 'Consent, statements, ledger photos, declarations', icon: Upload, bn: { title: 'ইনটেক', sub: 'সম্মতি, স্টেটমেন্ট, খাতার ছবি, ঘোষণা' } },
+  { id: 'evidence', title: 'Evidence Map', sub: 'Every figure opens its source', icon: Activity, bn: { title: 'প্রমাণ মানচিত্র', sub: 'প্রতিটি সংখ্যা তার উৎস খোলে' } },
+  { id: 'reconcile', title: 'Reconcile', sub: 'Check statement rows against ledger lines', icon: GitMerge, bn: { title: 'মিলিয়ে দেখা', sub: 'স্টেটমেন্টের সারির সাথে খাতার লাইন মিলিয়ে দেখুন' } },
+  { id: 'assessment', title: 'Assessment', sub: 'Forecast and affordability', icon: ChartLine, bn: { title: 'মূল্যায়ন', sub: 'পূর্বাভাস ও সামর্থ্যের হিসাব' } },
+  { id: 'schedule', title: 'Schedule', sub: 'Rigid and fitted repayment schedules', icon: CalendarRange, bn: { title: 'কিস্তির সূচি', sub: 'নির্দিষ্ট ও সামঞ্জস্য করা পরিশোধ সূচি' } },
+  { id: 'decision', title: 'Decision', sub: 'Approve, modify or decline', icon: Gavel, bn: { title: 'সিদ্ধান্ত', sub: 'অনুমোদন, পরিবর্তন বা প্রত্যাখ্যান' } },
+  { id: 'alerts', title: 'Alerts', sub: 'Early warnings and new weeks', icon: Bell, bn: { title: 'সতর্কতা', sub: 'আগাম সতর্কবার্তা ও নতুন সপ্তাহ' } },
 ];
 
 export default function Overview() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { newWeekUploaded } = useDemo();
   const lang = useLang();
   const { data: b, error, isPending, refetch } = useBorrower(id);
   const map = useEvidenceMap(id);
@@ -41,7 +39,7 @@ export default function Overview() {
           <h1 className="large-title"><Masked value={b.name} /></h1>
           <p className="cl-pagehead__sub">{b.occupation} · {b.area} · {lang === 'bn' ? 'হালনাগাদ' : 'updated'} {formatDate(b.lastUpdated, { lang })}</p>
         </div>
-        <StatusChip status={id === 'rina' && newWeekUploaded ? 'alert' : b.status} />
+        <StatusChip status={b.status} />
       </div>
       {map.isPending ? <span className="cl-skeleton" role="status" aria-busy="true" />
         : map.error ? (
@@ -55,7 +53,7 @@ export default function Overview() {
             {lang === 'bn' ? 'আয়ের সারাংশ দেখতে একটি বিকাশ স্টেটমেন্ট আপলোড করুন।' : 'Upload a bKash statement to see the income summary.'}
           </EmptyState>
         ) : <SummaryTiles map={map.data} onOpen={() => router.push(`/officer/borrowers/${id}/evidence`)} />}
-      <GroupedList sections={[{ id: 'tabs', header: 'Go to', rows: TABS.map((t) => { const I = t.icon; return { id: t.id, title: t.title, subtitle: t.sub, leading: <I size={18} strokeWidth={1.75} />, accessory: 'chevron' as const, onClick: () => router.push(`/officer/borrowers/${id}/${t.id}`) }; }) }]} />
+      <GroupedList sections={[{ id: 'tabs', header: lang === 'bn' ? 'যান' : 'Go to', rows: TABS.map((t) => { const I = t.icon; const l = lang === 'bn' ? t.bn : t; return { id: t.id, title: l.title, subtitle: l.sub, leading: <I size={18} strokeWidth={1.75} />, accessory: 'chevron' as const, onClick: () => router.push(`/officer/borrowers/${id}/${t.id}`) }; }) }]} />
     </>
   );
 }

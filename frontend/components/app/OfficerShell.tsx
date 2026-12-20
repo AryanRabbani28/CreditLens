@@ -6,12 +6,12 @@ import type { LucideIcon } from 'lucide-react';
 import { Toolbar } from '@/components/creditlens/chrome';
 import { Button, SegmentedControl, StatusChip } from '@/components/creditlens/core';
 import { Banner } from '@/components/creditlens/feedback';
-import { useBorrower } from '@/lib/data/hooks';
+import { useAlerts, useBorrower, useReconciliation } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
 import { cx, Masked, useLang } from '@/components/creditlens/util';
 import { borrowerNav, officerNav } from '@/components/creditlens/screens/shared';
 import { normPath } from './Tour';
-import { useDemo, useSetLang } from './Providers';
+import { useSetLang } from './Providers';
 
 const OFFICER_PATH: Record<string, string> = {
   portfolio: '/officer', alerts: '/officer/borrowers/rina/alerts', overrides: '/officer/overrides',
@@ -82,7 +82,6 @@ function Rail({ items, value, onPick }: { items: RailItem[]; value?: string; onP
 }
 
 function BorrowerLine({ id }: { id: string }) {
-  const { newWeekUploaded } = useDemo();
   const lang = useLang();
   const { data: b, error, isPending, refetch } = useBorrower(id);
   if (isPending) {
@@ -102,12 +101,30 @@ function BorrowerLine({ id }: { id: string }) {
       <div className="app-dateline app-identity">
         <span className="cl-avatar" aria-hidden>{initials(b.name)}</span>
         <span><Masked value={b.name} /> · {b.occupation} · {b.area}</span>
-        <StatusChip status={b.id === 'rina' && newWeekUploaded ? 'alert' : b.status} size="sm" />
+        <StatusChip status={b.status} size="sm" />
       </div>
       {b.status === 'stale' && (
         <Banner tone="warning" title={`Records last updated ${b.daysSinceUpdate} days ago. Stale records cannot support a current health assessment.`} />
       )}
     </>
+  );
+}
+
+/** Badges are live counts; none while loading, on error or at zero. */
+function BorrowerRail({ id, value }: { id: string; value: string }) {
+  const router = useRouter();
+  const pending = useReconciliation(id).data?.candidates.filter((c) => c.status === 'pending').length;
+  const alerts = useAlerts(id).data?.length;
+  const items: RailItem[] = [
+    { id: 'back', label: 'Back to portfolio', icon: ChevronLeft },
+    ...(borrowerNav[0].items as RailItem[]).map((i) => {
+      const n = i.id === 'reconcile' ? pending : i.id === 'alerts' ? alerts : undefined;
+      return { ...i, badge: n || undefined };
+    }),
+  ];
+  return (
+    <Rail items={items} value={value}
+      onPick={(t) => router.push(t === 'back' ? '/officer' : `/officer/borrowers/${id}${t === 'overview' ? '' : '/' + t}`)} />
   );
 }
 
@@ -120,17 +137,12 @@ export function OfficerShell({ children }: { children: React.ReactNode }) {
   const id = m?.[1];
   const officerActive = path === '/officer' ? 'portfolio' : path === '/officer/overrides' ? 'overrides' : path.startsWith('/officer/settings') ? 'policy' : '';
   const officerItems = officerNav.flatMap((s) => s.items) as RailItem[];
-  const borrowerItems: RailItem[] = [
-    { id: 'back', label: 'Back to portfolio', icon: ChevronLeft },
-    ...(borrowerNav[0].items as RailItem[]).map((i) => (id === 'rina' ? i : { ...i, badge: undefined })),
-  ];
   return (
     <div className="cl-shell is-app">
       <Toolbar lang={lang} onLangChange={setLang} title={<ModeSwitch />} />
       <div className="cl-shell__body">
         {id ? (
-          <Rail items={borrowerItems} value={m?.[2] ?? 'overview'}
-            onPick={(t) => router.push(t === 'back' ? '/officer' : `/officer/borrowers/${id}${t === 'overview' ? '' : '/' + t}`)} />
+          <BorrowerRail id={id} value={m?.[2] ?? 'overview'} />
         ) : (
           <Rail items={officerItems} value={officerActive} onPick={(t) => router.push(OFFICER_PATH[t])} />
         )}

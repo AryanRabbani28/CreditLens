@@ -1,4 +1,4 @@
-"""Synthetic demo data: the portfolio fixture and Rina's evidence. Used by seed.py and the /demo endpoints."""
+"""Synthetic demo data: the portfolio fixture and every borrower's evidence. Used by seed.py and the /demo endpoints."""
 import json
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -8,6 +8,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.db import DHAKA
 from app.engine.statement_pdf import render_statement, statement_rows
 from app.engine.synth import demo_profiles, plan_weeks, to_transactions
 from app.errors import ApiError
@@ -21,6 +22,7 @@ from app.models import (
     LedgerPhoto,
     Transaction,
 )
+from app.routers.decisions import DecisionIn, create_decision
 from app.routers.documents import ingest_statement
 from app.schemas import DocumentSummary
 
@@ -63,34 +65,37 @@ def rina_rows(start: date):
     return statement_rows(to_transactions(RINA, plan, RINA_SEED), RINA_SEED)
 
 
-def rina_pdf(rows) -> bytes:
+def statement_pdf(rows, borrower_id: str) -> bytes:
+    """A synthetic bKash statement with the borrower's own synthetic name and account number."""
+    n = [p.borrower_id for p in demo_profiles()].index(borrower_id) + 1
     first, last = rows[0].when.date(), rows[-1].when.date()
     pdf, _ = render_statement(
-        rows, name="RINA SYNTHETIC", account="01000000001", period=(first, last),
+        rows, name=f"{borrower_id.upper()} SYNTHETIC", account=f"0100000000{n}", period=(first, last),
         issued=datetime.combine(last + timedelta(days=1), time(9, 5)), password=None,
     )
     return pdf
 
 
 def seed_rina_evidence(session: Session, today: date) -> None:
-    """Synthetic consent, 16-week statement and declarations for Rina only; Ayesha stays without evidence.
+    """Synthetic consent, 16-week statement, declarations and ledger page for Rina.
 
     Separate from run() so tests that upload their own statements for Rina start from a clean slate.
     """
     if session.scalar(select(Document.id).where(Document.borrower_id == "rina").limit(1)) is not None:
         return
     now = datetime.now(UTC)
+    stamp = datetime.combine(today, time(9), DHAKA)  # declared on the seed day, so lastUpdated does not follow the clock
     session.add(Consent(id=uuid4().hex, borrower_id="rina", scope="statements", given_by="borrower", given_at=now))
     session.commit()
 
     last_sunday = today - timedelta(days=(today.weekday() + 1) % 7)
     start = last_sunday - timedelta(days=6, weeks=16)  # 17 weeks end on last_sunday; the 17th is held back
     rows = [r for r in rina_rows(start) if r.when.date() < start + timedelta(weeks=HISTORY_WEEKS)]
-    ingest_statement(session, "rina", rina_pdf(rows), None)
+    ingest_statement(session, "rina", statement_pdf(rows, "rina"), None)
 
     def declare(kind, taka, **extra):
         session.add(Declaration(id=uuid4().hex, borrower_id="rina", kind=kind, amount_paisa=taka * 100,
-                                frequency="weekly", declared_by="borrower", declared_at=now, **extra))
+                                frequency="weekly", declared_by="borrower", declared_at=stamp, **extra))
 
     declare("household_expense", RINA.household_weekly_taka)
     declare("obligation", RINA.instalment_taka, lender="NGO loan", remaining_instalments=18)
@@ -126,6 +131,60 @@ def ledger_lines(rows, last_sunday: date) -> list[tuple[date, int, str, str]]:
         (monday + timedelta(days=3), 30_000, "credit_given", "বাকি"),
         (monday + timedelta(days=5), 45_000, "expense", "দুধ"),
     ]
+
+
+# RNG seed per borrower, picked so the portfolio derived at 2026-12-21 matches the intended statuses
+# (see test_borrowers.py): moriom alert, nasima stale, shahana and kulsum healthy, jahanara watch, ayesha
+# insufficient evidence. Rokeya has no evidence at all.
+SEEDS = {"moriom": 0, "shahana": 0, "nasima": 0, "ayesha": 0, "kulsum": 0, "jahanara": 0}
+WEEKS = {"ayesha": 4, "kulsum": 20}  # statement length when not HISTORY_WEEKS; Ayesha: fewer than the 8 weeks the forecast needs
+LEAN_WEEKS = {"jahanara": (9, 12, 14)}  # her fixture status is watch; the profile's one early lean week does not show
+NO_DECLARATIONS = {"ayesha"}
+MORIOM_LOAN = {"principal": 30000, "serviceCharge": 3000, "tenorWeeks": 46}  # above what her cash flow carries
+
+
+def seed_borrower_evidence(session: Session, borrower_id: str, last_updated: date, today: date) -> None:
+    """Synthetic consent, statement and declarations for one borrower. The statement ends on the Sunday on or before
+    `last_updated`; the declarations are dated with its last row, so that is also the borrower's lastUpdated."""
+    profile = next(p for p in demo_profiles() if p.borrower_id == borrower_id)
+    profile = replace(profile, lean_weeks=LEAN_WEEKS.get(borrower_id, profile.lean_weeks))
+    seed = SEEDS[borrower_id]
+    weeks = WEEKS.get(borrower_id, HISTORY_WEEKS)
+    end = last_updated - timedelta(days=(last_updated.weekday() + 1) % 7)
+    start = end - timedelta(days=6, weeks=weeks - 1)
+    rows = statement_rows(to_transactions(profile, plan_weeks(profile, start, weeks, seed), seed), seed)
+    session.add(Consent(id=uuid4().hex, borrower_id=borrower_id, scope="statements", given_by="borrower",
+                        given_at=datetime.now(UTC)))
+    session.commit()
+    ingest_statement(session, borrower_id, statement_pdf(rows, borrower_id), None)
+    if borrower_id in NO_DECLARATIONS:
+        return
+    stamp = datetime.combine(rows[-1].when.date(), time(9), DHAKA)
+
+    def declare(kind, taka, **extra):
+        session.add(Declaration(id=uuid4().hex, borrower_id=borrower_id, kind=kind, amount_paisa=taka * 100,
+                                frequency="weekly", declared_by="borrower", declared_at=stamp, **extra))
+
+    declare("household_expense", profile.household_weekly_taka)
+    if profile.instalment_taka > 0:
+        declare("obligation", profile.instalment_taka, lender="NGO loan", remaining_instalments=18)
+    session.commit()
+    if borrower_id == "moriom":
+        body = DecisionIn.model_validate({"loan": MORIOM_LOAN, "outcome": "approve", "officer": "Demo seed (synthetic)"})
+        create_decision(borrower_id, body, session, today)
+
+
+def seed_portfolio_evidence(session: Session, today: date) -> None:
+    """Rina's evidence, then synthetic evidence for the others, so every status on the portfolio is derived from data.
+
+    Separate from run() so tests that upload their own statements start from a clean slate. Skips a borrower that
+    already has a statement.
+    """
+    seed_rina_evidence(session, today)
+    fixture = {b["id"]: b for b in shift_dates(json.loads(FIXTURE.read_text(encoding="utf-8"))["borrowers"], today)}
+    for borrower_id in SEEDS:
+        if session.scalar(select(Document.id).where(Document.borrower_id == borrower_id).limit(1)) is None:
+            seed_borrower_evidence(session, borrower_id, date.fromisoformat(fixture[borrower_id]["lastUpdated"]), today)
 
 
 def run(engine, reset: bool, today: date) -> int:
@@ -172,7 +231,7 @@ def add_new_week(session: Session) -> DocumentSummary:
     if newest >= cut:
         raise ApiError(409, "WEEK_ALREADY_ADDED", "The prepared week is already on Rina's statement. "
                        "Reset the demo to add it again.")
-    return ingest_statement(session, "rina", rina_pdf([r for r in rina_rows(start) if r.when.date() >= cut]), None)
+    return ingest_statement(session, "rina", statement_pdf([r for r in rina_rows(start) if r.when.date() >= cut], "rina"), None)
 
 
 def reset(session: Session, today: date) -> int:
@@ -181,5 +240,5 @@ def reset(session: Session, today: date) -> int:
         session.execute(table.delete())
     session.commit()
     n = seed_borrowers(session, today)
-    seed_rina_evidence(session, today)
+    seed_portfolio_evidence(session, today)
     return n

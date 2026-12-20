@@ -10,7 +10,6 @@ import { EvidenceDrawer, EvidenceLedger, EvidenceStatement, refsToSources, type 
 import { Banner, EmptyState } from '@/components/creditlens/feedback';
 import { Card } from '@/components/creditlens/screens/shared';
 import { SelectField } from '@/components/app/SelectField';
-import { useDemo } from '@/components/app/Providers';
 import { useBorrower, useDeclarations, useEvidenceMap, useLedger, useRecategorise, useTransactions } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
 import type { EvidenceMap, LedgerEntry, TracedValue, Transaction } from '@/lib/data/types';
@@ -177,7 +176,6 @@ export default function Page() {
   const router = useRouter();
   const lang = useLang();
   const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
-  const { newWeekUploaded } = useDemo();
   const borrower = useBorrower(id);
   const map = useEvidenceMap(id);
   const txs = useTransactions(id);
@@ -214,7 +212,7 @@ export default function Page() {
             {m && m.weeksOfRecords > 0 && m.dateFrom && m.dateTo && ` · ${formatDate(m.dateFrom, { lang, short: true })} – ${formatDate(m.dateTo, { lang })} · ${m.weeksOfRecords} ${t('weeks of records', 'সপ্তাহের তথ্য')}`}
           </p>
         </div>
-        {b && <StatusChip status={id === 'rina' && newWeekUploaded ? 'alert' : b.status} />}
+        {b && <StatusChip status={b.status} />}
       </div>
       {body()}
     </>

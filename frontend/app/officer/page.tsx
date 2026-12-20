@@ -7,7 +7,6 @@ import { Button, SegmentedControl, StatusChip } from '@/components/creditlens/co
 import { Banner, EmptyState } from '@/components/creditlens/feedback';
 import { TracedFigure } from '@/components/creditlens/data';
 import { Card } from '@/components/creditlens/screens/shared';
-import { useDemo } from '@/components/app/Providers';
 import { useBorrowers } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
 
@@ -15,27 +14,33 @@ const initials = (n: string) => n.split(' ').map((w) => w[0]).join('').slice(0, 
 
 export default function Portfolio() {
   const router = useRouter();
-  const { newWeekUploaded } = useDemo();
-  const [filter, setFilter] = React.useState<'all' | 'alerts' | 'stale'>('all');
+  const [filter, setFilter] = React.useState<'all' | 'alerts' | 'stale' | 'lean'>('all');
   const [q, setQ] = React.useState('');
+  const tableRef = React.useRef<HTMLDivElement>(null);
   const needle = q.trim().toLowerCase();
   const { data: borrowers = [], error, isPending, refetch } = useBorrowers();
   const rows = borrowers
-    .filter((b) => (filter === 'alerts' ? b.openAlerts > 0 : filter === 'stale' ? b.status === 'stale' : true))
+    .filter((b) => (filter === 'alerts' ? b.openAlerts > 0 : filter === 'stale' ? b.status === 'stale' : filter === 'lean' ? b.leanWeeksNext4 > 0 : true))
     .filter((b) => !needle || b.name.toLowerCase().includes(needle) || b.area.toLowerCase().includes(needle));
   const lang = useLang();
+  const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
+  const showRows = (f: typeof filter) => () => {
+    setFilter(f);
+    tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   // newest update date across borrowers; ISO dates sort as strings
   const asOf = borrowers.map((b) => b.lastUpdated.slice(0, 10)).sort().at(-1);
   const staleDays =borrowers.filter((b) => b.status === 'stale').map((b) => b.daysSinceUpdate);
-  const borrowersFig = <TracedFigure value={borrowers.length} unit="count" provenance="observed" label="Active borrowers" size="xl" />;
-  const alertsFig = <TracedFigure value={borrowers.reduce((n, b) => n + b.openAlerts, 0)} unit="count" provenance="inferred" label="Open alerts" size="xl" />;
-  const leanFig = <TracedFigure value={borrowers.reduce((n, b) => n + b.leanWeeksNext4, 0)} unit="count" provenance="forecast" label="Lean weeks in the next 4 weeks, all borrowers" size="xl" />;
+  const newCount = borrowers.filter((b) => b.status === 'new').length;
+  const borrowersFig = <TracedFigure value={borrowers.length} unit="count" provenance="observed" label="Active borrowers" size="xl" onOpen={showRows('all')} />;
+  const alertsFig = <TracedFigure value={borrowers.reduce((n, b) => n + b.openAlerts, 0)} unit="count" provenance="inferred" label="Open alerts" size="xl" onOpen={showRows('alerts')} />;
+  const leanFig = <TracedFigure value={borrowers.reduce((n, b) => n + b.leanWeeksNext4, 0)} unit="count" provenance="forecast" label="Lean weeks in the next 4 weeks, all borrowers" size="xl" onOpen={showRows('lean')} />;
   return (
     <>
       <div className="app-dateline">
         <span>{asOf && formatWeekdayDate(asOf, lang)}</span>
         <SegmentedControl size="md" label="Filter" value={filter} onChange={setFilter}
-          options={[{ value: 'all', label: 'All' }, { value: 'alerts', label: 'Alerts' }, { value: 'stale', label: 'Stale' }]} />
+          options={[{ value: 'all', label: t('All', 'সব') }, { value: 'alerts', label: t('Alerts', 'সতর্কতা') }, { value: 'stale', label: t('Stale', 'পুরোনো') }, { value: 'lean', label: t('Lean weeks', 'কম আয়ের সপ্তাহ') }]} />
       </div>
       {isPending ? (
         <Card title="Borrowers">
@@ -74,10 +79,11 @@ export default function Portfolio() {
             </h1>
           )}
           <div className="app-trends">
-            <span><ArrowUpRight size={14} strokeWidth={2} />2 started this month</span>
+            {newCount > 0 && <span><ArrowUpRight size={14} strokeWidth={2} />{lang === 'bn' ? `${newCount} জন নতুন আবেদনকারী` : `${newCount} new ${newCount === 1 ? 'applicant' : 'applicants'}`}</span>}
             {staleDays.length > 0 && <span><ArrowUpRight size={14} strokeWidth={2} />{staleDays.length} stale {staleDays.length === 1 ? 'record' : 'records'} ({Math.max(...staleDays)} days)</span>}
           </div>
 
+          <div ref={tableRef}>
           <Card pad={false} title="Borrowers" actions={
             <>
               <label className="cl-search"><Search size={15} strokeWidth={2} /><input placeholder="Search name or area" aria-label="Search borrowers" value={q} onChange={(e) => setQ(e.target.value)} /></label>
@@ -111,7 +117,7 @@ export default function Portfolio() {
                             <div><div className="cl-person__name"><Masked value={b.name} /></div><div className="cl-person__sub">{b.occupation} · {b.area}</div></div>
                           </div>
                         </td>
-                        <td><StatusChip status={b.id === 'rina' && newWeekUploaded ? 'alert' : b.status} size="sm" detail={b.status === 'stale' ? `${b.daysSinceUpdate} days` : undefined} /></td>
+                        <td><StatusChip status={b.status} size="sm" detail={b.status === 'stale' ? `${b.daysSinceUpdate} days` : undefined} /></td>
                         <td>{b.nextInstalment ? <><div className="cl-strong">{formatBDT(b.nextInstalment.amount)}</div><div className="cl-person__sub">{formatDate(b.nextInstalment.date, { short: true })}</div></> : <span className="cl-muted">—</span>}</td>
                         <td>
                           <span className="cl-leanmeter" role="img" aria-label={`${b.leanWeeksNext4} of the next 4 weeks lean`}>
@@ -129,6 +135,7 @@ export default function Portfolio() {
               </table>
             </div>
           </Card>
+          </div>
         </>
       )}
     </>

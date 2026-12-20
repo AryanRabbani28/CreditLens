@@ -6,15 +6,15 @@
       "name": "Rina Begum",
       "occupation": "Tea-stall owner",
       "area": "Mirpur 10",
-      "status": "watch",
+      "status": "healthy",
       "lastUpdated": "2026-12-04",
       "daysSinceUpdate": 0,
-      "openAlerts": 1,
+      "openAlerts": 0,
       "nextInstalment": {
-        "date": "2026-12-08",
+        "date": "2026-12-04",
         "amount": 1500
       },
-      "leanWeeksNext4": 1,
+      "leanWeeksNext4": 0,
       "synthetic": true
     },
     {
@@ -25,12 +25,12 @@
       "status": "alert",
       "lastUpdated": "2026-12-03",
       "daysSinceUpdate": 1,
-      "openAlerts": 2,
+      "openAlerts": 1,
       "nextInstalment": {
-        "date": "2026-12-07",
-        "amount": 1200
+        "date": "2026-12-11",
+        "amount": 1217
       },
-      "leanWeeksNext4": 2,
+      "leanWeeksNext4": 0,
       "synthetic": true
     },
     {
@@ -43,7 +43,7 @@
       "daysSinceUpdate": 2,
       "openAlerts": 0,
       "nextInstalment": {
-        "date": "2026-12-09",
+        "date": "2026-12-04",
         "amount": 1800
       },
       "leanWeeksNext4": 0,
@@ -59,7 +59,7 @@
       "daysSinceUpdate": 23,
       "openAlerts": 1,
       "nextInstalment": {
-        "date": "2026-12-10",
+        "date": "2026-12-06",
         "amount": 1000
       },
       "leanWeeksNext4": 0,
@@ -87,7 +87,7 @@
       "daysSinceUpdate": 1,
       "openAlerts": 0,
       "nextInstalment": {
-        "date": "2026-12-08",
+        "date": "2026-12-04",
         "amount": 1400
       },
       "leanWeeksNext4": 0,
@@ -103,10 +103,10 @@
       "daysSinceUpdate": 2,
       "openAlerts": 0,
       "nextInstalment": {
-        "date": "2026-12-11",
+        "date": "2026-12-04",
         "amount": 2000
       },
-      "leanWeeksNext4": 1,
+      "leanWeeksNext4": 4,
       "synthetic": true
     },
     {

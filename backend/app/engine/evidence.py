@@ -98,6 +98,11 @@ def _flows(rows: list[dict]) -> dict:
             "net": _traced(i - o, "BDT", "observed", inn + out)}
 
 
+def lean_threshold(weekly_income: list[int]) -> int | None:
+    """Paisa: a week below 80% of the median weekly business income is a lean week."""
+    return round(0.8 * statistics.median(weekly_income)) if weekly_income else None
+
+
 def evidence_map(txs: list[dict], declarations: list[dict]) -> dict:
     """Weekly and monthly inflow/outflow, lean weeks and summary figures. Integer paisa, traced values."""
     weeks = _weeks(txs)
@@ -113,7 +118,7 @@ def evidence_map(txs: list[dict], declarations: list[dict]) -> dict:
 
     income = {ws: [t for t in rows if _match(t, "business_income", "in")] for ws, rows in by_week.items()}
     totals = {ws: sum(t["amount_paisa"] for t in rows) for ws, rows in income.items()}
-    threshold = round(0.8 * statistics.median(totals.values())) if totals else None
+    threshold = lean_threshold(list(totals.values()))
     lean = {ws for ws, v in totals.items() if v < threshold} if totals else set()
 
     weekly = [{"week_start": ws, **_flows(rows), "lean": ws in lean} for ws, rows in by_week.items()]

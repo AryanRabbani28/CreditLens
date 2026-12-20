@@ -35,7 +35,7 @@ export function useCreateDecision(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: DecisionInput) => dataSource.createDecision(id, input),
-    onSuccess: () => Promise.all(['decisions', 'alerts'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+    onSuccess: () => Promise.all(['decisions', 'alerts', 'borrowers'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 }
 
@@ -54,7 +54,10 @@ export function useCreateDeclaration(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: DeclarationInput) => dataSource.createDeclaration(id, input),
-    onSuccess: () => Promise.all(['declarations', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, id] }))),
+    onSuccess: () => Promise.all([
+      ...['declarations', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, id] })),
+      qc.invalidateQueries({ queryKey: ['borrowers'] }),
+    ]),
   });
 }
 
@@ -62,7 +65,10 @@ export function useRecategorise(borrowerId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { txId: string; category: string; note?: string }) => dataSource.recategorise(v.txId, v.category, v.note),
-    onSuccess: () => Promise.all(['transactions', 'evidence-map', 'forecast', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, borrowerId] }))),
+    onSuccess: () => Promise.all([
+      ...['transactions', 'evidence-map', 'forecast', 'affordability', 'schedule'].map((k) => qc.invalidateQueries({ queryKey: [k, borrowerId] })),
+      qc.invalidateQueries({ queryKey: ['borrowers'] }),
+    ]),
   });
 }
 
@@ -106,7 +112,10 @@ export function useDecideMatch(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ matchId, action }: { matchId: string; action: ReconAction }) => dataSource.decideMatch(matchId, action),
-    onSuccess: (data) => qc.setQueryData(['reconciliation', id], data),
+    onSuccess: (data) => {
+      qc.setQueryData(['reconciliation', id], data);
+      return qc.invalidateQueries({ queryKey: ['borrowers'] });
+    },
   });
 }
 
@@ -154,17 +163,22 @@ export function useAddLedgerEntry(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ photoId, input }: { photoId: string; input: LedgerEntryInput }) => dataSource.addLedgerEntry(photoId, input),
-    onSuccess: () => Promise.all(['ledger', 'reconciliation', 'evidence-map'].map((k) => qc.invalidateQueries({ queryKey: [k, id] }))),
+    onSuccess: () => Promise.all([
+      ...['ledger', 'reconciliation', 'evidence-map'].map((k) => qc.invalidateQueries({ queryKey: [k, id] })),
+      qc.invalidateQueries({ queryKey: ['borrowers'] }),
+    ]),
   });
 }
 
 /** The intake consent covers statements and ledger photos (the text read to the borrower names both), so both are recorded. */
 export function useGiveIntakeConsent(id: string) {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (givenBy: GivenBy) => {
       const statements = await dataSource.giveConsent(id, 'statements', givenBy);
       await dataSource.giveConsent(id, 'ledger', givenBy);
       return statements;
     },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['borrowers'] }),
   });
 }
