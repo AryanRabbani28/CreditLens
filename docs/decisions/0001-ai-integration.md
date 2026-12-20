@@ -1,6 +1,6 @@
 # 0001: How to add AI to the live product
 
-Status: **option A is built** (Ask CreditLens, pushed 19 Dec 2026); **option C is built** on branch `halkhata-reader` (20 Dec 2026)
+Status: **option A is built** (Ask CreditLens, pushed 19 Dec 2026); **option C is built** and merged to `main` (20 Dec 2026)
 
 ## Why this matters
 

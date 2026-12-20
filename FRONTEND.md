@@ -155,6 +155,7 @@ Each screen lists purpose, content, interactions, states and acceptance criteria
 - Status chips: `Healthy`, `Watch`, `Alert`, `Stale records`, `Insufficient evidence`, `New applicant`. **Never** a score, grade, probability or "risk level".
 - **States:** empty portfolio (CTA "Add borrower"), loading skeleton, API error with retry.
 - **AC:** seeded set covers every status at least once; clicking a row opens the profile; stale rows show days since last update.
+- **How the API works out each row** (`backend/app/engine/portfolio.py`): status is the first match of stale records alert → `stale`; any other open alert → `alert`; no statement rows and no declarations → `new`; affordability not ok → `insufficient_evidence`; at least one lean week in the next 4 → `watch`; otherwise `healthy`. Lean weeks = P25 forecasts for weeks 1–4 below the Evidence Map lean threshold. Next instalment = the earliest future week of the latest decision's schedule, else the newest observed lender payment projected weekly. Last updated = newest statement row or declaration.
 
 ### 5.3 Consent & intake `/officer/borrowers/[id]/intake`
 Four sections, completable in any order, with a progress checklist at the top.
@@ -344,7 +345,7 @@ Flow on stage:
    - Schedule: "Pressure weeks on the fitted schedule 1 → 2"
    - Detected: "New recurring outflow of 700 BDT weekly to an unregistered payee (inferred, confirm)"
 4. A Bangla alert card appears (also as a toast) with the reason and **View source rows** link that opens the drawer on the new rows.
-5. Portfolio status chip for Rina changes from *Watch* to *Alert*.
+5. Portfolio status chip for Rina changes from *Healthy* to *Alert* (once a decision exists, the new week's pressure week opens an alert).
 
 Animation: 200–300 ms fades and number count-ups only; respect `prefers-reduced-motion`.
 Backup: see §11.2 (scripted replay if live parsing fails).
@@ -762,7 +763,7 @@ Priority if time runs short (cut from the bottom):
 | 0:40–2:00 | Evidence Map | Click income figure → statement row highlighted. Click ledger figure → halkhata photo with marker. Point out provenance tags. |
 | 2:00–2:40 | Reconciliation | Confirm the duplicate; reconciled estimate updates. |
 | 2:40–3:40 | Assessment | Fan chart vs baseline, horizons; waterfall to recommended instalment. |
-| 3:40–4:30 | Schedule | Rigid vs fitted, pressure weeks 4 → 1, totals unchanged. |
+| 3:40–4:30 | Schedule | Default loan (BDT 20,000, 16 weeks) fits with no pressure weeks. Change the principal to 30,000: rigid 16 pressure weeks vs fitted 1, totals and maturity unchanged, and the screen says no schedule within lender limits avoids them all. Go back to 20,000 for the decision. |
 | 4:30–5:10 | Decision + override log | Modify with reason; show it in the log. |
 | 5:10–6:10 | Alerts | Upload next week live; "What changed"; Bangla alert with source rows. |
 | 6:10–7:20 | Passport | QR on screen; judges scan; access log updates; revoke; judges refresh. |
