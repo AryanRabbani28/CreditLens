@@ -106,6 +106,7 @@ def seed_rina_evidence(session: Session, today: date) -> None:
     photo = LedgerPhoto(id=uuid4().hex, borrower_id="rina", width=600, height=800, synthetic=True,
                         taken_at=datetime.combine(ledger_sunday, time(18, 30), tzinfo=UTC))
     session.add(photo)
+    session.flush()  # the photo row must exist before its entries: Postgres checks the foreign key, SQLite tests don't
     for n, (day, paisa, kind, note) in enumerate(sorted(ledger_lines(rows, ledger_sunday)), start=1):
         session.add(LedgerEntry(id=uuid4().hex, photo_id=photo.id, n=n, date=day, amount_paisa=paisa, type=kind,
                                 note=note, marker_x=0.105, marker_y=round(0.155 + 0.1 * (n - 1), 3)))
