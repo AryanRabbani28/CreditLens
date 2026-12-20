@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Toolbar } from '@/components/creditlens/chrome';
 import { Button, SegmentedControl, StatusChip } from '@/components/creditlens/core';
 import { Banner } from '@/components/creditlens/feedback';
-import { useAlerts, useBorrower, useReconciliation } from '@/lib/data/hooks';
+import { useAlerts, useBorrower, useBorrowers, useReconciliation } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
 import { cx, Masked, useLang } from '@/components/creditlens/util';
 import { borrowerNav, officerNav } from '@/components/creditlens/screens/shared';
@@ -136,7 +136,13 @@ export function OfficerShell({ children }: { children: React.ReactNode }) {
   const m = path.match(/^\/officer\/borrowers\/([^/]+)(?:\/([^/]+))?/);
   const id = m?.[1];
   const officerActive = path === '/officer' ? 'portfolio' : path === '/officer/overrides' ? 'overrides' : path.startsWith('/officer/settings') ? 'policy' : '';
-  const officerItems = officerNav.flatMap((s) => s.items) as RailItem[];
+  const borrowers = useBorrowers().data;
+  const counts: Record<string, number | undefined> = {
+    portfolio: borrowers?.length,
+    alerts: borrowers?.reduce((n, b) => n + b.openAlerts, 0),
+  };
+  const officerItems = (officerNav.flatMap((s) => s.items) as RailItem[])
+    .map((i) => (i.id in counts ? { ...i, badge: counts[i.id] || undefined } : i));
   return (
     <div className="cl-shell is-app">
       <Toolbar lang={lang} onLangChange={setLang} title={<ModeSwitch />} />

@@ -183,8 +183,9 @@ export function ForecastFan({ history, forecast, showBaseline = false, height = 
       <svg width={w} height={height} role="img" aria-label={`Income history for ${H} weeks and a ${forecast.length}-week forecast with P25 to P75 range.`}>
         <rect x={todayX} y={m.t - 26} width={zoneW1} height={ph + 26} className="c-zone1" />
         <rect x={todayX + zoneW1} y={m.t - 26} width={zoneW2} height={ph + 26} className="c-zone2" />
-        {zoneW1 > 70 && <text x={todayX + 8} y={m.t - 12} className="c-zone-label">1–4 wks · Actionable</text>}
-        {zoneW2 > 120 && <text x={todayX + zoneW1 + 8} y={m.t - 12} className="c-zone-label">5–12 wks · Higher uncertainty</text>}
+        {/* Two short lines: the 4-week zone is narrower than one combined label at common widths. */}
+        {zoneW1 > 70 && <text x={todayX + 8} y={m.t - 15} className="c-zone-label">1–4 wks{' '}<tspan x={todayX + 8} dy={12}>Actionable</tspan></text>}
+        {zoneW2 > 120 && <text x={todayX + zoneW1 + 8} y={m.t - 15} className="c-zone-label">5–12 wks{' '}<tspan x={todayX + zoneW1 + 8} dy={12}>Higher uncertainty</tspan></text>}
         {ticks.map((v) => (
           <g key={v}>
             <line x1={m.l} x2={w - m.r} y1={y(v)} y2={y(v)} className="c-grid" />
