@@ -146,7 +146,7 @@ export interface LedgerEntryInput {
   type: LedgerEntry['type'];
   note?: string;
   box: LedgerBox;
-  reading?: { text: string; confidence: number };
+  reading?: { text: string; confidence: number; model: string }; // LedgerRead.model.name of the reading
 }
 
 export const LedgerSchema = z.object({ photos: z.array(LedgerPhotoSchema), entries: z.array(LedgerEntrySchema) });

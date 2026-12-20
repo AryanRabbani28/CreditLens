@@ -348,6 +348,7 @@ class LedgerReadOut(CamelModel):
 class LedgerReadingIn(CamelModel):
     text: str = Field(pattern=r"^\d{0,12}$")
     confidence: float = Field(ge=0, le=1)
+    model: Literal["bangla_amounts", "bangla_digits"] = "bangla_digits"  # the reader that produced this text
 
 
 class LedgerEntryIn(CamelModel):

@@ -131,6 +131,17 @@ def test_confirmed_entry_is_declared_and_keeps_what_the_model_read(client, env):
         assert s.get(LedgerEntryReading, entry["id"]).model_text == "6850"
 
 
+def test_entry_keeps_the_model_that_read_the_amount(client):
+    photo = upload(client).json()
+    body = {"date": "2026-12-14", "amount": 1500, "type": "income", "box": [0.1, 0.1, 0.3, 0.2]}
+    r = client.post(f"/ledger/photos/{photo['id']}/entries", json={
+        **body, "reading": {"text": "1500", "confidence": 0.9, "model": "bangla_amounts"}})
+    assert r.status_code == 201 and r.json()["reading"]["model"] == "bangla_amounts"
+    r = client.post(f"/ledger/photos/{photo['id']}/entries", json={
+        **body, "reading": {"text": "1500", "confidence": 0.9, "model": "other"}})
+    assert r.status_code == 422
+
+
 def test_entry_typed_by_hand_has_no_reading(client):
     photo = upload(client).json()
     r = client.post(f"/ledger/photos/{photo['id']}/entries", json={

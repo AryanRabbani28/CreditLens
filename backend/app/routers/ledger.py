@@ -181,9 +181,9 @@ def add_entry(photo_id: str, body: LedgerEntryIn, db: Db):
     db.add(entry)
     reading = None
     if body.reading is not None:
-        db.add(LedgerEntryReading(entry_id=entry.id, model="bangla_digits", model_text=body.reading.text,
+        db.add(LedgerEntryReading(entry_id=entry.id, model=body.reading.model, model_text=body.reading.text,
                                   model_confidence=body.reading.confidence))
-        reading = {"text": body.reading.text, "confidence": body.reading.confidence, "model": "bangla_digits"}
+        reading = {"text": body.reading.text, "confidence": body.reading.confidence, "model": body.reading.model}
     db.commit()
     return _entry_out({"id": entry.id, "photo_id": entry.photo_id, "n": n, "date": entry.date,
                        "amount_paisa": entry.amount_paisa, "type": entry.type, "note": entry.note,

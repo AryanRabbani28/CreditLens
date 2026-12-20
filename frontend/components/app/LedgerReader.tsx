@@ -65,7 +65,7 @@ export function LedgerReader({ borrowerId, photo, entries }: { borrowerId: strin
     e.preventDefault();
     if (!box || !amountOk || add.isPending) return;
     // what the model read is kept with the entry even when the officer changed it, so the correction stays visible
-    const reading = read.data && read.data.text ? { text: read.data.text, confidence: read.data.confidence } : undefined;
+    const reading = read.data && read.data.text ? { text: read.data.text, confidence: read.data.confidence, model: read.data.model.name } : undefined;
     add.mutate({ photoId: photo.id, input: { date, amount: Number(amount), type, note: note.trim() || undefined, box, reading } }, {
       onSuccess: (entry) => { setSaved(entry); setBox(undefined); setAmount(''); setNote(''); read.reset(); },
     });
