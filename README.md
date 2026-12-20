@@ -38,7 +38,7 @@ Built so far:
 
 Every borrower, phone number, statement and figure in the repository and the demo is synthetic.
 
-The frontend runs at https://credit-lens-ecru.vercel.app/ (backup: https://credit-len-s.netlify.app/) and the API at https://creditlens-8hrm.onrender.com/health. The API is on a free plan that sleeps when idle, so the first request after a pause can take up to a minute.
+The frontend runs at https://credit-lens-ecru.vercel.app/ and the API at https://creditlens-8hrm.onrender.com/health. The API is on a free plan that sleeps when idle, so the first request after a pause can take up to a minute.
 
 ## Repository layout
 
@@ -162,7 +162,7 @@ All on free tiers, Singapore region where a region is chosen.
 | Service | Used for |
 |---|---|
 | Vercel | Hosting the frontend |
-| Netlify | Backup copy of the frontend |
+| Netlify | Hosted an earlier copy of the frontend (no longer updated) |
 | Render | Hosting the FastAPI backend (web service) |
 | Neon | Hosted PostgreSQL database |
 
