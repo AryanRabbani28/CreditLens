@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { dataSource } from './source';
+import { ApiError, dataSource } from './source';
 import type { AskRequest, ConsentScope, ReconAction, DecisionInput, LedgerBox, LedgerEntryInput, DeclarationInput, DocumentSummary, GivenBy, LoanTerms, PassportExpiry, PassportField, PolicyInput } from './types';
 
 export const useBorrowers = () => useQuery({ queryKey: ['borrowers'], queryFn: () => dataSource.listBorrowers() });
@@ -77,6 +77,19 @@ export const useAsk = (id: string) => useMutation({ mutationFn: (req: AskRequest
 
 export const useGiveConsent = (id: string) =>
   useMutation({ mutationFn: (v: { scope: ConsentScope; givenBy: GivenBy }) => dataSource.giveConsent(id, v.scope, v.givenBy) });
+
+/** Withdraws what useGiveIntakeConsent recorded. A scope with no active consent is already withdrawn. Withdrawal changes what the server serves, so every cached query is refetched. */
+export function useWithdrawIntakeConsent(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      for (const scope of ['statements', 'ledger'] as const) {
+        await dataSource.withdrawConsent(id, scope).catch((e) => { if (!(e instanceof ApiError && e.code === 'CONSENT_NOT_FOUND')) throw e; });
+      }
+    },
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
 
 /**
  * Not useMutation: TanStack keeps mutation variables in its cache, which would keep the statement

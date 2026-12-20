@@ -635,8 +635,8 @@ interface Decision { id: string; borrowerId: string; at: string; officer: string
                                                      // absent when evidence was insufficient
   outcome: 'approve' | 'modify' | 'decline';
   final?: { amount: number; instalment: number; schedule: 'rigid' | 'fitted' };  // modify only
-  reasonCode?: string; reasonText?: string;          // required for modify and decline
-  isOverride: boolean;                               // outcome !== 'approve'
+  reasonCode?: string; reasonText?: string;          // required for modify and decline, and for an approve above the recommended maximum
+  isOverride: boolean;                               // outcome !== 'approve', or an approve above the recommended maximum
   policyVersion: string }
 
 type PassportField = 'income' | 'lean' | 'obligations' | 'history' | 'identity';
@@ -763,9 +763,9 @@ Priority if time runs short (cut from the bottom):
 | 0:40–2:00 | Evidence Map | Click income figure → statement row highlighted. Click ledger figure → halkhata photo with marker. Point out provenance tags. |
 | 2:00–2:40 | Reconciliation | Confirm the duplicate; reconciled estimate updates. |
 | 2:40–3:40 | Assessment | Fan chart vs baseline, horizons; waterfall to recommended instalment. |
-| 3:40–4:30 | Schedule | Default loan (BDT 20,000, 16 weeks) fits with no pressure weeks. Change the principal to 30,000: rigid 16 pressure weeks vs fitted 1, totals and maturity unchanged, and the screen says no schedule within lender limits avoids them all. Go back to 20,000 for the decision. |
+| 3:40–4:30 | Schedule | Default loan (BDT 20,000, 16 weeks) fits with no pressure weeks. Change the principal to 30,000 and the service charge to 3,600 (changing only the principal shows nothing): rigid 16 pressure weeks vs fitted 1, total and maturity unchanged, and the screen says no schedule within lender limits avoids them all. Set it back to 20,000 + 2,400 before the Decision. |
 | 4:30–5:10 | Decision + override log | Modify with reason; show it in the log. |
-| 5:10–6:10 | Alerts | Upload next week live; "What changed"; Bangla alert with source rows. |
+| 5:10–6:10 | Alerts | Record Rina's decision first (Add new week stays off until she has one). Then upload next week live; "What changed"; Bangla alert with source rows. Then go back to Schedule and set 19,000 + 2,280: rigid 1 pressure week, fitted 0. |
 | 6:10–7:20 | Passport | QR on screen; judges scan; access log updates; revoke; judges refresh. |
 | 7:20–8:00 | Model card | Accuracy vs baseline and calibration; real vs synthetic stated plainly. |
 

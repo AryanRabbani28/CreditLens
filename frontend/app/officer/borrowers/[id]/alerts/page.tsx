@@ -8,7 +8,7 @@ import { AlertCard, Banner, ChangeSummary } from '@/components/creditlens/feedba
 import { EvidenceDrawer, EvidenceStatement, refsToSources } from '@/components/creditlens/evidence';
 import { Card } from '@/components/creditlens/screens/shared';
 import { useDemo } from '@/components/app/Providers';
-import { useAlerts, useBorrower, useReplayWeek } from '@/lib/data/hooks';
+import { useAlerts, useBorrower, useDecisions, useReplayWeek } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
 import type { Alert, ChangeLine, SourceRef } from '@/lib/data/types';
 
@@ -23,24 +23,28 @@ export default function Page() {
   const { id } = useParams<{ id: string }>();
   const lang = useLang();
   const t = (en: string, bn: string) => (lang === 'bn' ? bn : en);
-  const { setNewWeekUploaded } = useDemo();
+  const { newWeekUploaded, setNewWeekUploaded } = useDemo();
   const borrower = useBorrower(id);
   const q = useAlerts(id);
   const replay = useReplayWeek();
+  const decisions = useDecisions();
+  const hasDecision = !!decisions.data?.some((d) => d.borrowerId === id);
   const [open, setOpen] = React.useState<Drawer | null>(null);
   const openAlert = (a: Alert) => setOpen({ id: a.id, label: TITLES[a.type], refs: a.refs,
     value: a.weeks?.length ?? a.refs.length, unit: a.weeks ? 'weeks' : 'count', provenance: a.type === 'pressure_week' ? 'forecast' : 'observed' });
   const openLine = (l: ChangeLine) => setOpen({ id: `change-${l.key}`, label: l.area, refs: l.refs,
     ...(l.value === null ? { value: l.refs.length, unit: 'count' as const } : { value: l.value, unit: l.unit }),
     provenance: l.key === 'records' ? 'observed' : 'forecast' });
-  const addWeek = () => replay.mutate(undefined, { onSuccess: () => setNewWeekUploaded(true) });
+  // the server saying it is already on the statement counts as added; /demo reset clears newWeekUploaded
+  const addWeek = () => replay.mutate(undefined, {
+    onSuccess: () => setNewWeekUploaded(true),
+    onError: (e) => { if (e instanceof ApiError && e.code === 'WEEK_ALREADY_ADDED') setNewWeekUploaded(true); },
+  });
 
   const replayError = () => {
     const e = replay.error;
     if (!e) return null;
-    if (e instanceof ApiError && e.code === 'WEEK_ALREADY_ADDED') {
-      return <Banner tone="info" title={t('This week is already on the statement', 'এই সপ্তাহ ইতিমধ্যে স্টেটমেন্টে আছে')}>{t('Reset the demo on the /demo page to add it again.', 'আবার যোগ করতে /demo পাতায় ডেমো রিসেট করুন।')}</Banner>;
-    }
+    if (e instanceof ApiError && e.code === 'WEEK_ALREADY_ADDED') return null; // shown as the added state next to the button
     if (e instanceof ApiError && e.status === 404) {
       return <Banner tone="info" title={t('Demo controls are off on this server', 'এই সার্ভারে ডেমো নিয়ন্ত্রণ বন্ধ')}>{t('Set DEMO_CONTROLS=1 on the API to add the prepared week.', 'প্রস্তুত সপ্তাহ যোগ করতে API-তে DEMO_CONTROLS=1 দিন।')}</Banner>;
     }
@@ -87,11 +91,16 @@ export default function Page() {
         </div>
         {/* The prepared synthetic week is Rina's only (backend/app/demo_data.py). */}
         {id === 'rina' && (
-          <Button variant="filled" icon={Upload} onClick={addWeek} disabled={replay.isPending || replay.isSuccess} aria-busy={replay.isPending}>
-            {replay.isPending ? t('Reading the new week…', 'নতুন সপ্তাহ পড়া হচ্ছে…') : replay.isSuccess ? t('New week added', 'নতুন সপ্তাহ যোগ হয়েছে') : t('Add new week', 'নতুন সপ্তাহ যোগ করুন')}
+          <Button variant="filled" icon={Upload} onClick={addWeek} disabled={replay.isPending || newWeekUploaded || !hasDecision} aria-busy={replay.isPending}>
+            {replay.isPending ? t('Reading the new week…', 'নতুন সপ্তাহ পড়া হচ্ছে…') : newWeekUploaded ? t('New week added', 'নতুন সপ্তাহ যোগ হয়েছে') : t('Add new week', 'নতুন সপ্তাহ যোগ করুন')}
           </Button>
         )}
       </div>
+      {id === 'rina' && (newWeekUploaded || !hasDecision) && (
+        <p className="app-note">{newWeekUploaded
+          ? t('New week added. Reset at /demo to add it again.', 'নতুন সপ্তাহ যোগ হয়েছে। আবার যোগ করতে /demo-তে রিসেট করুন।')
+          : t('Record a decision first, so the new week is checked against an agreed schedule.', 'আগে একটি সিদ্ধান্ত নথিভুক্ত করুন, যাতে নতুন সপ্তাহ সম্মত সূচির সঙ্গে মিলিয়ে দেখা যায়।')}</p>
+      )}
       {replayError()}
       {replay.data && (
         <Card title={t('New week added', 'নতুন সপ্তাহ যোগ হয়েছে')}

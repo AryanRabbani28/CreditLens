@@ -23,6 +23,8 @@ export interface DataSource {
   listDeclarations(id: string): Promise<Declaration[]>;
   createDeclaration(id: string, input: DeclarationInput): Promise<Declaration>;
   giveConsent(id: string, scope: ConsentScope, givenBy: GivenBy): Promise<ConsentRecord>;
+  /** Ends the active consent of that scope; nothing is deleted. CONSENT_NOT_FOUND 404 when none is active. */
+  withdrawConsent(id: string, scope: ConsentScope): Promise<void>;
   /** The password is used for this call only; implementations must not log or keep it. */
   uploadStatement(id: string, file: File, password?: string): Promise<DocumentSummary>;
   listTransactions(id: string): Promise<Transaction[]>;

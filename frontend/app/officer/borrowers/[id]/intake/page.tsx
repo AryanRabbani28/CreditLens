@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useParams } from 'next/navigation';
-import { Camera, Check, Circle, CircleCheck, FileCheck2, FileText, Upload } from 'lucide-react';
+import { Camera, Check, Circle, CircleCheck, FileCheck2, FileText, Upload, UserRoundX } from 'lucide-react';
 import { formatBDT, formatDate, T, useLang } from '@/components/creditlens/util';
 import { Button, ProvenanceTag, SegmentedControl, TextField } from '@/components/creditlens/core';
 import { GroupedList } from '@/components/creditlens/data';
@@ -10,7 +10,7 @@ import { Banner } from '@/components/creditlens/feedback';
 import { Card } from '@/components/creditlens/screens/shared';
 import { SelectField } from '@/components/app/SelectField';
 import { LedgerReader } from '@/components/app/LedgerReader';
-import { useCreateDeclaration, useDeclarations, useGiveIntakeConsent, useLedger, useUploadLedgerPhoto, useUploadStatement } from '@/lib/data/hooks';
+import { useCreateDeclaration, useDeclarations, useGiveIntakeConsent, useLedger, useUploadLedgerPhoto, useUploadStatement, useWithdrawIntakeConsent } from '@/lib/data/hooks';
 import { ApiError } from '@/lib/data/source';
 import type { Declaration, DeclarationInput, LedgerEntry } from '@/lib/data/types';
 
@@ -69,6 +69,11 @@ export default function Intake() {
   const [by, setBy] = React.useState<'borrower' | 'officer'>('borrower');
   const giveConsent = useGiveIntakeConsent(id);
   const recorded = giveConsent.data;
+  const withdraw = useWithdrawIntakeConsent(id);
+  const [confirmWithdraw, setConfirmWithdraw] = React.useState(false);
+  const doWithdraw = () => withdraw.mutate(undefined, {
+    onSuccess: () => { setConfirmWithdraw(false); setConsent(false); giveConsent.reset(); }, // back to the locked state
+  });
   // statements
   const [file, setFile] = React.useState<File>();
   const [password, setPassword] = React.useState('');
@@ -172,6 +177,15 @@ export default function Intake() {
               {giveConsent.isPending ? t(['Recording consent…', 'সম্মতি নথিভুক্ত হচ্ছে…']) : t(['Record consent', 'সম্মতি নথিভুক্ত করুন'])}
             </Button>
           </div>
+          {recorded && (
+            <div className="app-row">
+              {confirmWithdraw && <Button variant="plain" onClick={() => setConfirmWithdraw(false)}>{t(['Cancel', 'বাতিল'])}</Button>}
+              <Button variant={confirmWithdraw ? 'destructive' : 'gray'} icon={UserRoundX} disabled={withdraw.isPending} onClick={confirmWithdraw ? doWithdraw : () => setConfirmWithdraw(true)}>
+                {withdraw.isPending ? t(['Withdrawing…', 'প্রত্যাহার হচ্ছে…']) : confirmWithdraw ? t(['Withdraw now', 'এখনই প্রত্যাহার করুন']) : t(['Withdraw consent', 'সম্মতি প্রত্যাহার'])}
+              </Button>
+            </div>
+          )}
+          {withdraw.error && <Banner tone="critical" title={t(["Couldn't withdraw consent", 'সম্মতি প্রত্যাহার করা যায়নি'])}>{t(withdraw.error instanceof ApiError && withdraw.error.code === 'NETWORK_ERROR' ? UPLOAD_ERRORS.NETWORK_ERROR : ['Try again in a moment.', 'একটু পরে আবার চেষ্টা করুন।'])}</Banner>}
           {recorded && <Banner tone="positive" title={t(['Consent recorded', 'সম্মতি নথিভুক্ত হয়েছে'])}>{formatDate(recorded.givenAt, { lang })} · {recorded.givenBy === 'borrower' ? t(['given by the borrower', 'ঋণগ্রহীতা দিয়েছেন']) : t(['given by the officer on the borrower’s behalf', 'ঋণগ্রহীতার পক্ষে কর্মকর্তা দিয়েছেন'])}</Banner>}
           {giveConsent.error && <Banner tone="critical" title={t(["Couldn't record consent", 'সম্মতি নথিভুক্ত করা যায়নি'])}>{t(giveConsent.error instanceof ApiError && giveConsent.error.code === 'NETWORK_ERROR' ? UPLOAD_ERRORS.NETWORK_ERROR : ['Try again in a moment.', 'একটু পরে আবার চেষ্টা করুন।'])}</Banner>}
         </div>

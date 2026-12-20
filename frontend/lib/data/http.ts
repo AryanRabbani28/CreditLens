@@ -68,6 +68,7 @@ export const httpSource: DataSource = {
   listDeclarations: (id) => request(`${b(id)}/declarations`, z.array(DeclarationSchema)),
   createDeclaration: (id, input) => request(`${b(id)}/declarations`, DeclarationSchema, { method: 'POST', body: input }),
   giveConsent: (id, scope, givenBy) => request(`${b(id)}/consent`, ConsentRecordSchema, { method: 'POST', body: { scope, givenBy } }),
+  withdrawConsent: (id, scope) => request(`${b(id)}/consent/${scope}`, z.undefined(), { method: 'DELETE' }), // 204, no body
   uploadStatement: (id, file, password) => {
     const form = new FormData();
     form.append('file', file);

@@ -92,6 +92,7 @@ export default function Assessment() {
     return (
       <>
         <ForecastFan history={forecast!.history} forecast={forecast!.points} showBaseline={baseline} height={300} />
+        <p className="cl-note">{t('Middle line (P50) is the baseline: the same festival week last year when the history has one, otherwise the recent median. The band comes from this borrower\'s past misses.', 'মাঝের রেখা (P50) হলো বেসলাইন: ইতিহাসে থাকলে গত বছরের একই উৎসবের সপ্তাহ, না থাকলে সাম্প্রতিক মধ্যমা। সীমাটি এই ঋণগ্রহীতার আগের ভুল অনুমান থেকে আসে।')}</p>
         <p className="cl-note">{t('Weeks 13–52 are shown only as illustrative scenarios on the schedule, never as week-by-week predictions.', '১৩–৫২ সপ্তাহ শুধু কিস্তির সূচিতে উদাহরণমূলক দৃশ্যকল্প হিসেবে দেখানো হয়, সপ্তাহভিত্তিক পূর্বাভাস হিসেবে নয়।')}</p>
       </>
     );

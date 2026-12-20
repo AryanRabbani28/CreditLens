@@ -220,11 +220,11 @@ const REASON_CODES = ['EVIDENCE_INCOMPLETE', 'FIELD_VISIT_FINDING', 'POLICY_LIMI
 const past = (id: string, at: string, borrowerId: string, principal: number, instalment: number, outcome: Decision['outcome'],
   reason?: [string, string], final?: Decision['final']): Decision => ({
   id, at: `${at}T11:00:00+06:00`, borrowerId, officer: 'Tania A.', loan: { principal, serviceCharge: principal * 0.12, tenorWeeks: 16 },
-  recommendation: { amount: principal, instalment, schedule: 'fitted' }, outcome, isOverride: outcome !== 'approve', policyVersion: 'default-1',
+  recommendation: { amount: principal, instalment, schedule: 'fitted' }, outcome, isOverride: outcome !== 'approve' || !!reason, policyVersion: 'default-1',
   ...(final ? { final } : {}), ...(reason ? { reasonCode: reason[0], reasonText: reason[1] } : {}),
 });
 const decisions: Decision[] = [
-  past('s1', '2026-11-24', 'moriom', 18000, 1200, 'modify', ['BORROWER_REQUEST', 'Borrower asked for a shorter tenor with a smaller loan.'], { amount: 12000, instalment: 900, schedule: 'fitted' }),
+  past('s1', '2026-11-24', 'moriom', 30000, 1200, 'approve', ['OTHER', 'Seeded synthetic example: approved above the recommendation to show a pressure alert.']),
   past('s2', '2026-11-26', 'shahana', 25000, 1800, 'approve'),
   past('s3', '2026-11-28', 'nasima', 15000, 1000, 'decline', ['EVIDENCE_INCOMPLETE', 'No upload for three weeks and no household declaration yet.']),
   past('s4', '2026-12-01', 'jahanara', 28000, 2000, 'modify', ['OTHER_OBLIGATIONS', 'Field visit found a second informal loan repaid weekly.'], { amount: 20000, instalment: 1500, schedule: 'fitted' }),
@@ -371,7 +371,8 @@ export const mockSource: DataSource = {
   async createDecision(id, input): Promise<Decision> {
     requireBorrower(id);
     const text = input.reasonText?.trim();
-    if (input.outcome !== 'approve' && (!input.reasonCode || !REASON_CODES.includes(input.reasonCode) || !text || text.length < 10 || text.length > 500)) {
+    const reasonOk = !!input.reasonCode && REASON_CODES.includes(input.reasonCode) && !!text && text.length >= 10 && text.length <= 500;
+    if (input.outcome !== 'approve' && !reasonOk) {
       throw new ApiError(422, 'VALIDATION_ERROR', 'Modify and Decline need a reason code and a reason of at least 10 characters.', {});
     }
     if ((input.outcome === 'modify') !== !!input.final) throw new ApiError(422, 'VALIDATION_ERROR', 'Final terms are given with Modify only.', {});
@@ -382,13 +383,19 @@ export const mockSource: DataSource = {
     if (!schedule && input.outcome === 'approve') {
       throw new ApiError(422, 'INSUFFICIENT_EVIDENCE', INSUFFICIENT, { missing: ['Fewer than 8 weeks of records'] });
     }
+    const recommended = schedule ? rinaAffordability().recommendedMaxInstalment!.value : undefined;
+    const aboveRecommendation = input.outcome === 'approve' && recommended !== undefined
+      && (input.loan.principal + input.loan.serviceCharge) / input.loan.tenorWeeks > recommended;
+    if (aboveRecommendation && !reasonOk) {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'This approval is above the recommended maximum instalment. Give a reason code and a reason of at least 10 characters.', {});
+    }
     const moved = schedule?.fitted?.weeks.some((w, i) => w.instalment !== schedule.rigid.weeks[i].instalment);
     const d: Decision = {
       id: `m${decisions.length + 1}`, borrowerId: id, at: new Date().toISOString(), officer: input.officer.trim(), loan: { ...input.loan },
-      outcome: input.outcome, isOverride: input.outcome !== 'approve', policyVersion: policy.version,
-      ...(schedule ? { recommendation: { amount: input.loan.principal, instalment: rinaAffordability().recommendedMaxInstalment!.value, schedule: moved ? 'fitted' : 'rigid' } } : {}),
+      outcome: input.outcome, isOverride: input.outcome !== 'approve' || aboveRecommendation, policyVersion: policy.version,
+      ...(schedule ? { recommendation: { amount: input.loan.principal, instalment: recommended!, schedule: moved ? 'fitted' : 'rigid' } } : {}),
       ...(input.final ? { final: input.final } : {}),
-      ...(input.outcome !== 'approve' ? { reasonCode: input.reasonCode, reasonText: text } : {}),
+      ...(input.outcome !== 'approve' || aboveRecommendation ? { reasonCode: input.reasonCode, reasonText: text } : {}),
     };
     decisions.push(d);
     return d;
@@ -423,6 +430,10 @@ export const mockSource: DataSource = {
     requireBorrower(id);
     consented.add(`${id}:${scope}`);
     return { id: `c${consented.size}-${Date.now()}`, scope, givenBy, givenAt: new Date().toISOString() };
+  },
+  async withdrawConsent(id, scope) {
+    requireBorrower(id);
+    if (!consented.delete(`${id}:${scope}`)) throw new ApiError(404, 'CONSENT_NOT_FOUND', 'No active consent of that scope.', { scope });
   },
   // no password parameter: the mock never sees it
   async uploadStatement(id, file): Promise<DocumentSummary> {
@@ -493,7 +504,7 @@ export const mockSource: DataSource = {
     const entry: LedgerEntry = {
       id: `le${++ledgerSeq}`, photoId, n: l.entries.filter((e) => e.photoId === photoId).length + 1, date: input.date, amount: input.amount,
       type: input.type, note: input.note ?? null, marker: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, provenance: 'declared',
-      reading: input.reading ? { ...input.reading, model: 'bangla_digits' } : null,
+      reading: input.reading ?? null,
     };
     l.entries.push(entry);
     return entry;
