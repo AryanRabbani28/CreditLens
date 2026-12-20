@@ -5,8 +5,9 @@ from datetime import date, timedelta
 WINDOW = 4  # forecast weeks 1–4 are the actionable horizon
 
 
-def portfolio_status(has_records: bool, assessment_ok: bool, alerts: list[dict], lean_next4: int) -> str:
-    """First match wins."""
+def portfolio_status(has_records: bool, assessment_ok: bool, alerts: list[dict], lean_next4: int,
+                     zero_capacity: bool = False) -> str:
+    """First match wins. An estimate of zero capacity is never "healthy"."""
     if any(a["type"] == "stale_records" for a in alerts):
         return "stale"
     if alerts:
@@ -15,7 +16,7 @@ def portfolio_status(has_records: bool, assessment_ok: bool, alerts: list[dict],
         return "new"
     if not assessment_ok:
         return "insufficient_evidence"
-    return "watch" if lean_next4 > 0 else "healthy"
+    return "watch" if lean_next4 > 0 or zero_capacity else "healthy"
 
 
 def lean_weeks_next4(forecast_points: list[dict], lean_threshold: int | None) -> int:

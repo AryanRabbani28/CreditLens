@@ -52,8 +52,8 @@ def test_list(client):
 def test_status_is_derived_from_the_evidence(client):
     by_id = {b["id"]: b for b in client.get("/borrowers").json()}
     assert {i: b["status"] for i, b in by_id.items() if i != "rina"} == {
-        "moriom": "alert", "shahana": "healthy", "nasima": "stale", "ayesha": "insufficient_evidence",
-        "kulsum": "healthy", "jahanara": "watch", "rokeya": "new",
+        "moriom": "alert", "shahana": "watch", "nasima": "stale", "ayesha": "insufficient_evidence",
+        "kulsum": "watch", "jahanara": "watch", "rokeya": "new",
     }
     assert by_id["rina"]["status"] in ("watch", "healthy")
     assert {b["status"] for b in by_id.values()} == {"healthy", "watch", "alert", "stale", "insufficient_evidence", "new"}

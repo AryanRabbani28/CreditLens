@@ -46,9 +46,11 @@ def to_summary(db: Session, b: Borrower, today: date) -> BorrowerSummary:
     loan_rows = [t for t in txs if t["category"] == "loan_repayment" and t["direction"] == "out"]
     nxt = next_instalment(planned(db, b.id), loan_rows, today)
     newest = min(newest_record(txs, declarations) or b.last_updated, today)
+    ok = out["status"] == "ok"
+    zero = ok and out["recommended_max_instalment"]["value"] == 0
     return BorrowerSummary(
         id=b.id, name=b.name, occupation=b.occupation, area=b.area,
-        status=portfolio_status(bool(txs or declarations or withdrawn), out["status"] == "ok", alerts, lean),
+        status=portfolio_status(bool(txs or declarations or withdrawn), ok, alerts, lean, zero),
         last_updated=newest, days_since_update=(today - newest).days, open_alerts=len(alerts),
         next_instalment=nxt and NextInstalment(date=nxt["date"], amount=round(nxt["amount_paisa"] / 100)),
         lean_weeks_next4=lean, synthetic=b.synthetic,

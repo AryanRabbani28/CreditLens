@@ -9,8 +9,8 @@ STALE = {"type": "stale_records"}
 PRESSURE = {"type": "pressure_week"}
 
 
-def status(alerts=(), has_records=True, ok=True, lean=0):
-    return portfolio_status(has_records, ok, list(alerts), lean)
+def status(alerts=(), has_records=True, ok=True, lean=0, zero=False):
+    return portfolio_status(has_records, ok, list(alerts), lean, zero)
 
 
 def test_status_rules_in_order():
@@ -20,6 +20,8 @@ def test_status_rules_in_order():
     assert status(has_records=False, ok=False, lean=3) == "new"  # new beats insufficient
     assert status(ok=False, lean=3) == "insufficient_evidence"  # insufficient beats watch
     assert status(lean=1) == "watch"
+    assert status(zero=True) == "watch"  # zero capacity is never healthy
+    assert status(ok=False, zero=True) == "insufficient_evidence"
     assert status() == "healthy"
 
 
