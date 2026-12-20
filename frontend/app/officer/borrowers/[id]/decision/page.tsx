@@ -146,7 +146,7 @@ export default function Decision() {
           <div>
             <StepButton key={attempt} type="submit" variant={outcome === 'decline' ? 'destructive' : 'filled'} disabled={!valid || save.isPending} onStart={submit}
               idle={{ icon: Gavel, label: t('Record decision', 'সিদ্ধান্ত সংরক্ষণ করুন') }}
-              done={{ label: outcome === 'approve' && recValue ? `${t('Approved', 'অনুমোদিত')} · ${formatBDT(recValue.value, { lang })} ${t('weekly', 'সাপ্তাহিক')}`
+              done={{ label: outcome === 'approve' ? `${t('Approved', 'অনুমোদিত')} · ${formatBDT(Math.ceil((loan.principal + loan.serviceCharge) * 100 / loan.tenorWeeks) / 100, { lang })} ${t('weekly', 'সাপ্তাহিক')}`
                 : outcome === 'modify' ? `${t('Modified', 'পরিবর্তিত')} · ${formatBDT(Number(amount) || 0, { lang })}` : outcomeLabel[outcome] }}
               steps={[
                 ...(needsReason ? [{ icon: NotebookPen, label: t('Reason recorded', 'কারণ সংরক্ষিত'), tone: 'amber' as const }] : []),
