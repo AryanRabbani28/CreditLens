@@ -48,7 +48,7 @@ The rulebook allows the static mockup "between November 25 and December 5 … so
 |---|---|---|
 | Working Product | 35% | Reliability beats breadth. Every demo path has loading, error and empty states; a mock fallback exists (§11.3). Also the first tie-breaker. |
 | Business Model, Scalability, Practicality | 30% | Officer workflow must feel usable for real MFI staff: fast, Bangla-capable, mobile-friendly intake. Optional usage/pricing screen (§5.15). |
-| AI Integration | 15% | Surface confidence, reasons, quantiles, baselines and match scores (§6.3). Show that the LLM only rephrases facts. |
+| AI Integration | 15% | Surface confidence, reasons, quantiles, baselines and match scores (§6.3). Show that the LLM only interprets facts the engine computed. |
 | Real Problem & SDG Impact | 10% | Language and visuals centred on repayment-pressure weeks and women borrowers; SDG 8.10 / 5.a on the about page. |
 | Final Presentation | 10% | An 8-minute scripted demo path (§11.1) that the UI supports without detours. |
 
@@ -298,7 +298,7 @@ Show the system's work where it happens:
 | Forecast | Quantile band, baseline comparison toggle, horizon uncertainty zones. |
 | Affordability | Which quantile is used and why ("P25 = cautious estimate"). |
 | Alerts | The rule that fired, threshold and the data window. |
-| Ask CreditLens (Schedule screen) | The officer's question, the engine tools Gemini ran ("Tried loan terms: …"), the answer sentence by sentence with the facts each one cites, "Checker: 3 of 3 sentences verified", and proof of the call ("Live call · model · 1.1 s · 121 tokens", or "Saved answer · live call failed"). Labelled "AI-written". |
+| Ask CreditLens (Schedule screen) | The officer's question, how many profile facts Gemini read, any loan terms our engine calculated for it ("Tried loan terms: …"), the answer sentence by sentence with the facts each one cites, "Checker: 3 of 3 sentences verified", and proof of the call ("Live call · model · 1.1 s · 121 tokens"). Labelled "AI-written". No suggested questions and no stored answers. |
 | Model card | Metrics versus baseline and calibration. |
 
 Copy rules: never write "risk score", "creditworthy", "will default", "probability of default" or "AI decided". Use "estimated capacity", "repayment-pressure weeks", "evidence", "recommendation", "the officer decides".
@@ -591,33 +591,31 @@ interface Alert {                    // computed on each request, not stored; te
   refs: SourceRef[];                  // at least one
   weeks?: { weekStart: string; instalment: number; capacityP25: number }[] }  // pressure_week only
 
-// Ask CreditLens: Gemini picks engine tools, our engine computes every figure, our checker verifies each sentence.
-interface AskRequest { question: string;      // 1–300 characters; phone and account numbers are masked before Gemini
+// Ask CreditLens: Gemini reads the whole computed profile and answers live; our engine computes every figure and our
+// checker verifies each sentence. Nothing is stored.
+interface AskRequest { question: string;      // 1–300 characters; names, phone and account numbers are masked before Gemini
   lang: 'en' | 'bn';                          // language of the answer sentences
   loan: { principal: number; serviceCharge: number; tenorWeeks: number } }   // the loan on the Schedule screen
 interface AskFact { id: string;               // "f1", "f2", …; f0 is always the loan under assessment
   text: { en: string; bn: string } }          // built by our code from engine output, never by the LLM
-interface AskToolCall { name: 'get_assessment' | 'try_loan_terms' | 'get_alerts';
+interface AskToolCall { name: 'try_loan_terms';   // other loan terms the question asked about
   label: { en: string; bn: string };          // e.g. "Tried loan terms: principal BDT 30,000, 46 weeks"
   factIds: string[] }                          // facts this call produced
 interface AskAnswer {
   status: 'verified' | 'unverified' | 'declined';
-  // verified: every sentence passed the checker. unverified: the answer was rejected, sentences is empty,
-  //   reason says why, facts still show. declined: a decision/recommendation or off-topic question; sentences hold
-  //   our fixed text (not the LLM's), declineReason says which.
+  // verified: every sentence passed the checker. unverified: the answer was rejected twice, sentences is empty,
+  //   reason says why, facts still show. declined: the question is outside this borrower's assessment; sentences
+  //   hold Gemini's own words.
   reason?: 'UNCITED_SENTENCE' | 'UNKNOWN_FACT' | 'UNKNOWN_NUMBER' | 'NUMBER_WORD' | 'BANNED_PHRASE' | 'WRONG_LANGUAGE' | 'NO_ANSWER';
-  declineReason?: 'decision' | 'out_of_scope';
-  source: 'live' | 'saved';                   // saved = the live call failed and an earlier answer to the same
-                                              //   question, language and loan was served instead
   lang: 'en' | 'bn';
-  sentences: { text: string; factIds: string[] }[];   // in `lang`; each cites at least one fact
-  facts: AskFact[];
+  sentences: { text: string; factIds: string[] }[];   // in `lang`; a sentence with a figure cites at least one fact
+  facts: AskFact[];                           // the whole profile Gemini was given, then facts from tool calls
   toolCalls: AskToolCall[];
   checks: { sentences: number; verified: number };
-  model: string;                              // e.g. "gemini-3.5-flash-lite"
-  latencyMs: number;                          // of the live call that produced this answer
+  model: string;                              // the model that wrote the answer, e.g. "gemini-3.5-flash-lite"
+  latencyMs: number;                          // all Gemini calls for this answer
   tokens: number | null;
-  answeredAt: string }                        // ISO datetime of the live call
+  answeredAt: string }                        // ISO datetime
 
 interface ChangeLine {                 // "What changed" after the new week; demo controls only
   key: 'records' | 'recommended' | 'capacity' | 'pressure';   // 'pressure' only when a schedule is agreed
@@ -702,7 +700,7 @@ Written here as documentation only; agree with the backend team on Dec 11.
 | POST | `/borrowers/{id}/decisions` | Decision form. Body `{ loan: {principal, serviceCharge, tenorWeeks}, outcome, final?, reasonCode?, reasonText?, officer }`; 201 `Decision`. The server computes `recommendation` (a client-sent one is refused). Modify and Decline need `reasonCode` (§6.5 codes) and `reasonText` of 10–500 characters; `final` with Modify only. Approve without enough evidence → `INSUFFICIENT_EVIDENCE` 422 (Modify and Decline still allowed). Append-only: no update or delete. Errors: `BORROWER_NOT_FOUND` 404, `VALIDATION_ERROR` 422 (including tenor outside policy) |
 | GET | `/decisions/overrides` | Override log: every `Decision`, newest first; `isOverride` marks those that differ from the recommendation |
 | GET | `/borrowers/{id}/alerts` | Alerts tab. 200 `Alert[]`: `pressure_week` when an instalment agreed in the latest Approve/Modify decision is above that week's P25 repayment capacity in the next 4 weeks (the agreed weekly schedule is stored with the decision); `stale_records` when the newest statement row is over 14 days old. Errors: `BORROWER_NOT_FOUND` 404, `CONSENT_WITHDRAWN` 403 (statement consent) |
-| POST | `/borrowers/{id}/ask` | Ask CreditLens panel (Schedule screen). Body `AskRequest`; 200 `AskAnswer`. Every request calls Gemini live; the answer is stored, and a stored answer is served (`source: 'saved'`) only when the live call fails. Errors: `BORROWER_NOT_FOUND` 404, `VALIDATION_ERROR` 422, `AI_UNAVAILABLE` 503 (no key configured, or Gemini failed and nothing is stored for that question) |
+| POST | `/borrowers/{id}/ask` | Ask CreditLens panel (Schedule screen). Body `AskRequest`; 200 `AskAnswer`. Every request calls Gemini live with the borrower's computed profile; nothing is stored. Errors: `BORROWER_NOT_FOUND` 404, `VALIDATION_ERROR` 422, `AI_UNAVAILABLE` 503 (no key configured, too many questions in a minute, or Gemini failed) |
 | GET/PUT | `/policy` | Policy settings. GET returns the latest `PolicySettings` (defaults if none stored); PUT appends a new version (body: `PolicySettings` without `version`, `createdAt`; min ≤ max, else `VALIDATION_ERROR` 422) and applies to new assessments only |
 | POST | `/borrowers/{id}/passport/shares` | Body `{ fields: PassportField[] (1+, no repeats), expiresIn: '24h' \| '7d' \| '30d' }`; 201 `PassportShareCreated`. Errors: `BORROWER_NOT_FOUND` 404, `VALIDATION_ERROR` 422 |
 | GET | `/borrowers/{id}/passport/shares` | 200 `PassportShare[]`, newest first, no tokens |
@@ -722,7 +720,7 @@ Error shape expected: `{ "error": { "code": "INSUFFICIENT_EVIDENCE", "message": 
 - Lightweight in-house i18n (context + `useT()` + `en.json` / `bn.json`). Works with static export; no locale routing needed.
 - Language toggle persists in `localStorage` (wrapped in try/catch; default English for officer screens, Bangla for borrower and Passport screens).
 - No hard-coded user-facing strings in components; CI check fails if a key is missing in either dictionary.
-- Bangla explanations come from the backend (LLM-rephrased, cached). The frontend never sends prompts and never generates text itself.
+- Ask CreditLens answers come from the backend, written live by the LLM in the officer's language. The frontend never sends prompts and never generates text itself.
 - A Bangla-speaking team member reviews every Bangla string before Dec 19.
 
 ---
@@ -783,7 +781,7 @@ Priority if time runs short (cut from the bottom):
 | Venue Wi-Fi fails | Phone hotspot; backend and frontend deployed publicly so judges' phones reach the Passport over mobile data. |
 | Backend down | Frontend build with `NEXT_PUBLIC_DATA_SOURCE=mock` running locally, fixtures mirroring the seeded demo (label stays "synthetic"). |
 | Live upload/parse fails | "Replay new week" demo control. |
-| LLM unavailable | Cached Bangla explanations (already the plan). |
+| LLM unavailable | The backend tries a second Gemini model, then the panel says AI is not available. Every other screen works without the LLM. |
 | Projector resolution | Tested at 1366×768 and 1920×1080; browser zoom 100%/110% preset noted in the run sheet. |
 | QR not scanning | QR at least ~250 px on screen, high contrast, plus a short link printed below it. |
 | Everything fails | Backup screen recording from Dec 20. |
@@ -827,7 +825,7 @@ Priority if time runs short (cut from the bottom):
 |---|---|---|
 | Next.js, React, Tailwind, shadcn/ui, Recharts, lucide-react, qrcode.react, TanStack Query, zod, Playwright | Open-source libraries | Frontend |
 | Lato, Noto Sans Bengali | Open-licence fonts (OFL) | UI type |
-| LLM provider used for Bangla rephrasing | Outside API | Backend; cached responses shown in UI |
+| Google Gemini API | Outside API | Backend; Ask CreditLens answers, written live |
 | AI coding / writing assistants the team used (name each) | AI tools | e.g. code assistance, this specification |
 | Any AI-generated images | AI-generated media | Labelled in UI |
 

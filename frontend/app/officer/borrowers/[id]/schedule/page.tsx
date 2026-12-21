@@ -138,7 +138,7 @@ export default function Schedule() {
         {body()}
       </Card>
       <Card title={t('Ask CreditLens', 'CreditLens-কে জিজ্ঞাসা করুন')}
-        subtitle={t('Gemini runs the CreditLens engine; every number is checked against its facts.', 'Gemini CreditLens ইঞ্জিন চালায়; প্রতিটি সংখ্যা ইঞ্জিনের তথ্যের সাথে মিলিয়ে দেখা হয়।')}>
+        subtitle={t('Gemini reads the whole profile and answers your question; every number is checked against the CreditLens engine.', 'Gemini পুরো প্রোফাইল পড়ে আপনার প্রশ্নের উত্তর দেয়; প্রতিটি সংখ্যা CreditLens ইঞ্জিনের সাথে মিলিয়ে দেখা হয়।')}>
         <AskPanel borrowerId={id} loan={terms} />
       </Card>
       {s && (

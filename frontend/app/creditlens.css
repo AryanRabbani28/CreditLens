@@ -549,10 +549,6 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Ask CreditLens ---------- */
 .cl-ask { display: grid; gap: var(--space-4); }
-.cl-ask__suggest { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.cl-ask__chip { min-height: 44px; max-width: 100%; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--surface-tint); color: var(--brand-strong); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-standard); }
-.cl-ask__chip:hover:not(:disabled) { background: var(--fill); }
-.cl-ask__chip:disabled { opacity: 0.45; cursor: default; }
 .cl-ask__form { display: grid; gap: var(--space-3); justify-items: start; }
 .cl-ask__form .cl-field { width: 100%; }
 .cl-ask__box { height: auto; align-items: stretch; }
@@ -574,6 +570,8 @@ button { font: inherit; color: inherit; }
 .cl-ask__facts li { padding: 2px var(--space-2); border-radius: var(--radius-sm); }
 .cl-ask__facts li.is-cited { background: var(--highlight-fill); outline: 2px solid var(--brand); outline-offset: -2px; font-weight: 600; color: var(--ink); }
 .cl-ask__facts li > svg { vertical-align: -2px; margin-right: 4px; }
+.cl-ask__more summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--brand-strong); cursor: pointer; }
+.cl-ask__more .cl-ask__facts { margin-top: var(--space-1); }
 @media (max-width: 480px) { .cl-ask__form .cl-btn { width: 100%; } }
 
 /* ---------- LedgerReader: box an amount on an uploaded ledger photo ---------- */

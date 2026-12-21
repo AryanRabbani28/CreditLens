@@ -32,7 +32,7 @@ Built so far:
 - A weekly income forecast (P25/P50/P75) compared against simple baselines, an affordability waterfall that ends in a recommended maximum instalment, and a schedule fitter that keeps principal, total and maturity within lender limits.
 - Decisions with reason codes and an override log, alert rules for repayment-pressure weeks and stale records, a "new week" replay that shows what changed, and a portfolio whose statuses and counts come from each borrower's records.
 - A Passport the borrower shares by QR code, with expiry, revoke and an access log.
-- Ask CreditLens: Gemini picks which engine tool to run and words the answer; our code checks every number against the computed facts.
+- Ask CreditLens: the officer asks anything about the borrower. Gemini gets the borrower's whole computed profile as numbered facts, weighs it and answers live; our code checks every number against those facts. It never says approve or decline.
 - A model card with a pre-registered synthetic evaluation, labelled as synthetic.
 - CI on every push to `main` and every pull request: ruff and pytest for the backend, a type check and build for the frontend.
 
@@ -85,7 +85,7 @@ uvicorn app.main:app --reload   # http://localhost:8000/docs
 pytest
 ```
 
-The backend reads `DATABASE_URL` and `ALLOWED_ORIGINS` (comma-separated CORS origins) from the environment. Ask CreditLens needs `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`); without a key it answers `AI_UNAVAILABLE` and the rest of the app works as before. Set `DEMO_CONTROLS=1` only on the demo deployment: it turns on `POST /demo/replay-week` and `POST /demo/reset`, and reset deletes every row before loading the synthetic seed again.
+The backend reads `DATABASE_URL` and `ALLOWED_ORIGINS` (comma-separated CORS origins) from the environment. Ask CreditLens needs `GEMINI_API_KEY` (and optionally `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL`); without a key it answers `AI_UNAVAILABLE` and the rest of the app works as before. Set `DEMO_CONTROLS=1` only on the demo deployment: it turns on `POST /demo/replay-week` and `POST /demo/reset`, and reset deletes every row before loading the synthetic seed again.
 
 Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to regenerate `app/tokens.css`.
 
@@ -96,7 +96,7 @@ Design tokens: edit `frontend/design/tokens.json`, then run `npm run tokens` to 
 | Tool | Used for |
 |---|---|
 | Claude (Anthropic), via Claude Code | Design system, frontend specification, README and mockup code; scripting the pitch video's screen recordings, text cards and edit. During the build phase (11–20 December 2026) the team used Claude Code to write, test and review backend, engine and frontend code under the team's direction; team members planned the work, reviewed every change and committed it from their own accounts |
-| Google Gemini (`gemini-3.5-flash-lite`), via the Gemini API | In the product: Ask CreditLens (see Outside APIs below). Answers are labelled "AI-written" in the UI |
+| Google Gemini (`gemini-3.5-flash-lite`, with `gemini-2.5-flash` as the backup model), via the Gemini API | In the product: Ask CreditLens (see Outside APIs below). Answers are labelled "AI-written" in the UI |
 | Halkhata digit reader (our own models) | In the product: reads a handwritten Bangla amount inside a box the officer draws on a ledger photo. The main reader reads the whole amount at once (a small CNN + BiLSTM trained with CTC on 120,000 synthetic amounts we compose from BanglaLekha-Isolated digits; script `backend/train_digits/train_amounts.py`, model `backend/models/bangla_amounts.onnx`, results `backend/models/bangla_amounts.json`: 93.7% of synthetic amounts read exactly, in handwriting it never saw). The fallback cuts the box into digits and reads each with a small CNN (script `backend/train_digits/train.py`, model `backend/models/bangla_digits.onnx`, results `backend/models/bangla_digits.json`). On 27 amounts handwritten by our team on 3 phone photos, the whole-amount reader read 23 exactly and the digit reader 16; that is a small team-written sample, not a benchmark, and we looked at those photos while designing the synthetic data. The officer confirms or edits every reading before it is saved, the entry stays declared, and what the model read is stored beside the officer's amount |
 | Chatterbox (Resemble AI, MIT) | Pitch video narration: an AI voice cloned from the presenter's own voice, labelled on screen as "AI voice (cloned narrator)" |
 
@@ -170,7 +170,7 @@ All on free tiers, Singapore region where a region is chosen.
 
 | API | Used for | What is sent |
 |---|---|---|
-| Google Gemini API (`gemini-3.5-flash-lite` by default, set by `GEMINI_MODEL`) | Ask CreditLens on the Schedule screen: Gemini reads the officer's question, chooses which CreditLens engine tool to run (assessment, loan terms, alerts), and words an answer from the facts our engine returns. Our code builds every figure and checks every sentence before it is shown; Gemini never calculates a number or recommends a decision. | The officer's question with the borrower's name, phone numbers and account numbers masked, and the computed facts (labels, amounts, dates). No statement rows. The key is a server environment variable (`GEMINI_API_KEY`), never in the repository. All borrowers in the demo are synthetic. |
+| Google Gemini API (`gemini-3.5-flash-lite` by default, set by `GEMINI_MODEL`; `gemini-2.5-flash` when that model fails, set by `GEMINI_FALLBACK_MODEL`) | Ask CreditLens on the Schedule screen: Gemini reads the officer's question and the borrower's computed profile, asks our engine to calculate other loan terms when the question needs them, and writes the answer. Our code builds every figure and checks every sentence before it is shown; a rejected answer gets one correction, then is not shown. Gemini never calculates a number or recommends a decision. Answers are not stored. | The officer's question with the borrower's name, phone numbers and account numbers masked, and the computed profile: occupation, affordability, schedule, weekly and monthly totals, lean weeks, forecast, declarations, reconciliation totals, alerts, past decisions and lender limits. No names, lender names, officer notes or statement rows. The key is a server environment variable (`GEMINI_API_KEY`), never in the repository. All borrowers in the demo are synthetic. |
 
 ## License
 

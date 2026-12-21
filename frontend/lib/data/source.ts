@@ -60,7 +60,7 @@ export interface DataSource {
   revokeShare(shareId: string): Promise<PassportShare>;
   /** Records a view. PASSPORT_NOT_FOUND 404, PASSPORT_REVOKED or PASSPORT_EXPIRED 410, CONSENT_WITHDRAWN 403. */
   viewPassport(token: string): Promise<PublicPassport>;
-  /** Calls Gemini live; serves a stored answer (`source: 'saved'`) only when the live call fails. AI_UNAVAILABLE 503 when neither works. */
+  /** Every call goes to Gemini live with the borrower's whole profile; nothing is cached. AI_UNAVAILABLE 503 when it cannot answer. */
   ask(id: string, req: AskRequest): Promise<AskAnswer>;
   /** Image for <img src>. `masked: false` is the raw page and must never be used in privacy mode. undefined = draw the synthetic page. */
   pageImageUrl(page: StatementPage, masked: boolean): string | undefined;

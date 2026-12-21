@@ -30,6 +30,17 @@ AI and ML code must be committed by **20 Dec, 11:59 PM**. Option C is only worth
 - Cheapest path: ask the team whether anyone already has a key or credits; if not, try Gemini's free tier. Whoever creates the key keeps it private (Render environment variable and a local `.env`, never in the repo or a chat).
 - The code can be built for any of these providers, so the build doesn't need to wait for the key.
 
+### Change (21 Dec 2026): full profile, live answers only
+
+The first version gave Gemini only what its tools returned, answered "should I approve?" and off-topic questions with fixed text, offered four fixed questions, and served a stored answer when the live call failed. In our own test, a question about income stability and lean weeks got an answer about something else, because those facts never reached the model. Now:
+
+- Every question carries the whole computed profile (affordability, schedule, lean weeks, forecast, declarations, alerts, decisions, lender limits). Names, lender names, notes and statement rows are still left out.
+- Gemini weighs strengths, concerns and weak evidence and writes every reply itself. It still never calculates a figure and never says approve or decline.
+- There are no fixed questions or answers and nothing is stored. The cost is that a Gemini outage now shows "AI is not available" instead of an old answer; a second model is tried first.
+- The checker still matches every figure to a cited fact. A rejected answer gets one correction, then is not shown.
+
+This replaces the "Cached response", saved-answer and template-fallback points in option A above.
+
 ## Option B: a small classifier we train ourselves (free, no key)
 
 - A text classifier (for example scikit-learn TF-IDF plus logistic regression) suggests a category for rows the rules leave as "Other". The officer confirms each suggestion, as with reconciliation.

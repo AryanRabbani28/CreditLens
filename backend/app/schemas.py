@@ -578,7 +578,7 @@ class AskFact(CamelModel):
 
 
 class AskToolCall(CamelModel):
-    name: Literal["get_assessment", "try_loan_terms", "get_alerts"]
+    name: Literal["try_loan_terms"]
     label: ReasonOut
     fact_ids: list[str]
 
@@ -597,8 +597,6 @@ class AskAnswer(CamelModel):
     status: Literal["verified", "unverified", "declined"]
     reason: Literal["UNCITED_SENTENCE", "UNKNOWN_FACT", "UNKNOWN_NUMBER", "NUMBER_WORD", "BANNED_PHRASE",
                     "WRONG_LANGUAGE", "NO_ANSWER"] | None = None
-    decline_reason: Literal["decision", "out_of_scope"] | None = None
-    source: Literal["live", "saved"]
     lang: Literal["en", "bn"]
     sentences: list[AskSentence]
     facts: list[AskFact]

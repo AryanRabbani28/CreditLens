@@ -25,7 +25,7 @@ Read next, in this order:
 | All code public under an open-source licence | Repo is MIT. Only add dependencies with licences compatible with MIT. |
 | Disclose AI tools, outside APIs and open-source tools in `README.md` | Any commit that adds a library, external service, API or AI tool also updates the README disclosure tables in the **same commit**. |
 | Fully AI-generated images or video must be labelled | Any AI-generated image shown in the UI carries a visible "AI-generated" label. Prefer real photos the team takes. |
-| No basic AI wrappers | The product's value must come from our own parsing, categorisation, reconciliation, forecasting and rules. LLMs only rephrase facts we computed (§2). |
+| No basic AI wrappers | The product's value must come from our own parsing, categorisation, reconciliation, forecasting and rules. LLMs only interpret facts we computed (§2). |
 
 Commit messages: imperative, one line, what changed (`Add bKash PDF parser with row positions`). **Do not add `Co-Authored-By` or any AI attribution trailer.** AI use is disclosed once, in the README.
 
@@ -59,8 +59,8 @@ Commit messages: imperative, one line, what changed (`Add bKash PDF parser with 
 - Alerts always carry the rule text in plain language and at least one source reference.
 
 **LLM use.**
-- The LLM only rephrases structured facts (in Bangla and English). It never computes, invents or changes a number, and never makes a recommendation.
-- Responses are cached, and the UI shows the facts the text was based on.
+- The LLM interprets structured facts our engine computed (in Bangla and English): it may weigh strengths, concerns and gaps in the evidence and suggest what to check. It never computes, invents or changes a number, and never recommends approving, declining or an amount. The officer decides.
+- Every question is answered live. No hard-coded questions or answers, and no stored answers. The UI shows the facts the text was based on.
 
 **Privacy and data.**
 - One masking utility per side (`frontend/components/creditlens/util.tsx`: `maskName`, `maskPhone`, `maskId`, `maskText`; one equivalent module in the backend). No ad-hoc masking.
