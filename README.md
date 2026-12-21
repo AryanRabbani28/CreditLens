@@ -19,6 +19,7 @@ A cash-flow affordability copilot for microfinance loan officers in Bangladesh. 
 | Video pitch (YouTube, max 3 min) | https://youtu.be/oib_VdsWTxk |
 | Code repository | https://github.com/AryanRabbani28/CreditLens |
 | Live app (deployed) | https://credit-lens-ecru.vercel.app/ |
+| Backend API (Swagger UI) | https://creditlens-8hrm.onrender.com/docs |
 
 ## Status: build phase (11–20 December 2026)
 
